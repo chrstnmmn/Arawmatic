@@ -14,12 +14,12 @@
 #include "ui.h"
 #include "ui_history.h"
 #include "ui_thermal.h"
+#include "wifi_manager.h"
 
 static const char *TAG = "ui_controller";
 
 #define STOP_HOLD_US         (3000000LL)  /* 3-second press-and-hold safety */
 #define PREFLIGHT_STEP_US    (800000LL)   /* 0.8s per check (4s total) */
-#define RESCAN_DONE_US       (1500000LL)  /* 1.5s simulated scan */
 #define TELEMETRY_UI_US      (500000LL)   /* 2 Hz live label check (dirty-only) */
 #define THERMAL_HOME_US      (1500000LL)  /* 0.67 Hz thermal update on Home */
 #define THERMAL_ACTIVE_US    (1000000LL)  /* 1 Hz thermal update on active screens */
@@ -52,11 +52,24 @@ static int            s_stop_held_idx = -1;
 static int64_t        s_stop_press_us = 0;
 static int            s_stop_last_sec = -1;
 
-/* Wi-Fi setup preview state */
-static char    s_selected_ssid[33] = "FarmHouse_2.4G";
-static bool    s_rescan_running = false;
-static int64_t s_rescan_start_us = 0;
-static bool    s_wifi_connected_sim = false;
+/* Real Wi-Fi setup UI state */
+typedef struct {
+    lv_obj_t *btn;
+    lv_obj_t *dot;
+    lv_obj_t *lbl_ssid;
+    lv_obj_t *lbl_sub;
+    lv_obj_t *img_sig;
+    lv_obj_t *img_lock;
+    lv_obj_t *lbl_tag;
+} wifi_row_ui_t;
+
+static wifi_row_ui_t   s_wifi_rows[WIFI_MANAGER_MAX_APS];
+static wifi_ap_entry_t s_displayed_aps[WIFI_MANAGER_MAX_APS];
+static size_t          s_displayed_ap_count = 0;
+static char            s_selected_ssid[33] = "";
+static wifi_sec_type_t s_selected_sec = WIFI_SEC_WPA2;
+static uint32_t        s_last_wifi_state_gen = UINT32_MAX;
+static uint32_t        s_last_wifi_scan_gen = UINT32_MAX;
 
 /* Auto-dim & refresh timers */
 static bool     s_is_dimmed = false;
@@ -725,10 +738,351 @@ static void on_demo_toggle(lv_event_t *e)
     update_diagnostics_labels(&st);
 }
 
+static const char *rssi_quality_label(int8_t rssi)
+{
+    if (rssi >= -60) return "Strong";
+    if (rssi >= -70) return "Good";
+    if (rssi >= -80) return "Fair";
+    return "Weak";
+}
+
+static const lv_img_dsc_t *rssi_signal_icon(int8_t rssi)
+{
+    if (rssi >= -60) return &img_icon_sig_strong;
+    if (rssi >= -75) return &img_icon_sig_med;
+    return &img_icon_sig_weak;
+}
+
+static void init_wifi_rows_ui(void)
+{
+    memset(s_wifi_rows, 0, sizeof(s_wifi_rows));
+
+    s_wifi_rows[0].btn      = objects.btn_12_net_1;
+    s_wifi_rows[0].dot      = objects.obj256;
+    s_wifi_rows[0].lbl_ssid = objects.obj257;
+    s_wifi_rows[0].lbl_sub  = objects.obj258;
+    s_wifi_rows[0].img_sig  = (objects.btn_12_net_1 != NULL) ? lv_obj_get_child(objects.btn_12_net_1, 3) : NULL;
+    s_wifi_rows[0].img_lock = (objects.btn_12_net_1 != NULL) ? lv_obj_get_child(objects.btn_12_net_1, 4) : NULL;
+    s_wifi_rows[0].lbl_tag  = objects.obj259;
+
+    s_wifi_rows[1].btn      = objects.btn_12_net_2;
+    s_wifi_rows[1].lbl_ssid = objects.obj260;
+    s_wifi_rows[1].lbl_sub  = objects.obj261;
+    s_wifi_rows[1].img_sig  = (objects.btn_12_net_2 != NULL) ? lv_obj_get_child(objects.btn_12_net_2, 2) : NULL;
+    s_wifi_rows[1].img_lock = (objects.btn_12_net_2 != NULL) ? lv_obj_get_child(objects.btn_12_net_2, 3) : NULL;
+    s_wifi_rows[1].lbl_tag  = objects.obj262;
+
+    s_wifi_rows[2].btn      = objects.btn_12_net_3;
+    s_wifi_rows[2].lbl_ssid = objects.obj263;
+    s_wifi_rows[2].lbl_sub  = objects.obj264;
+    s_wifi_rows[2].img_sig  = (objects.btn_12_net_3 != NULL) ? lv_obj_get_child(objects.btn_12_net_3, 2) : NULL;
+    s_wifi_rows[2].img_lock = (objects.btn_12_net_3 != NULL) ? lv_obj_get_child(objects.btn_12_net_3, 3) : NULL;
+    s_wifi_rows[2].lbl_tag  = objects.obj265;
+
+    s_wifi_rows[3].btn      = objects.btn_12_net_4;
+    s_wifi_rows[3].lbl_ssid = objects.obj266;
+    s_wifi_rows[3].lbl_sub  = objects.obj267;
+    s_wifi_rows[3].img_sig  = (objects.btn_12_net_4 != NULL) ? lv_obj_get_child(objects.btn_12_net_4, 2) : NULL;
+    s_wifi_rows[3].img_lock = (objects.btn_12_net_4 != NULL) ? lv_obj_get_child(objects.btn_12_net_4, 3) : NULL;
+    s_wifi_rows[3].lbl_tag  = objects.obj268;
+
+    s_wifi_rows[4].btn      = objects.btn_12_net_5;
+    s_wifi_rows[4].lbl_ssid = objects.obj269;
+    s_wifi_rows[4].lbl_sub  = objects.obj270;
+    s_wifi_rows[4].img_sig  = (objects.btn_12_net_5 != NULL) ? lv_obj_get_child(objects.btn_12_net_5, 2) : NULL;
+    s_wifi_rows[4].lbl_tag  = objects.obj271;
+    if (objects.btn_12_net_5 != NULL) {
+        lv_obj_t *lock_img = lv_img_create(objects.btn_12_net_5);
+        lv_obj_set_pos(lock_img, 503, 26);
+        lv_obj_set_size(lock_img, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_img_set_src(lock_img, &img_icon_lock);
+        lv_obj_clear_flag(lock_img, LV_OBJ_FLAG_CLICKABLE);
+        s_wifi_rows[4].img_lock = lock_img;
+    }
+
+    for (size_t i = 0; i < WIFI_MANAGER_MAX_APS; i++) {
+        wifi_row_ui_t *r = &s_wifi_rows[i];
+        if (r->lbl_ssid != NULL) {
+            lv_obj_set_width(r->lbl_ssid, 390);
+            lv_label_set_long_mode(r->lbl_ssid, LV_LABEL_LONG_DOT);
+        }
+        if (r->btn != NULL) {
+            lv_obj_add_flag(r->btn, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+}
+
+static void refresh_wifi_status_ui(const app_state_t *st)
+{
+    const char *top_text = "Offline";
+    uint32_t top_color = theme_colors[active_theme_index][14];
+
+    if (st->wifi_state == APP_WIFI_CONNECTED) {
+        top_text = "Online";
+        top_color = theme_colors[active_theme_index][17];
+    } else if (st->wifi_state == APP_WIFI_CONNECTING) {
+        top_text = "Wi-Fi...";
+        top_color = theme_colors[active_theme_index][26];
+    }
+
+    lv_obj_t *top_lbls[9] = {
+        objects.lbl_01_wifi, objects.lbl_02_wifi, objects.lbl_03_wifi,
+        objects.lbl_04_wifi, objects.lbl_05_wifi, objects.lbl_06_wifi,
+        objects.lbl_07_wifi, objects.lbl_08_wifi, objects.lbl_09b_wifi
+    };
+    for (int i = 0; i < 9; i++) {
+        if (top_lbls[i] != NULL) {
+            set_label_if_changed(top_lbls[i], top_text);
+            lv_obj_set_style_text_color(top_lbls[i], lv_color_hex(top_color),
+                                        LV_PART_MAIN | LV_STATE_DEFAULT);
+        }
+    }
+
+    char buf[128];
+    if (objects.lbl_11_wifi_info != NULL) {
+        if (st->wifi_state == APP_WIFI_CONNECTED) {
+            snprintf(buf, sizeof(buf),
+                     "%s  \xe2\x80\xa2  %s\nDrying runs automatically even without Wi-Fi.",
+                     st->wifi_ssid, st->ip_addr);
+        } else if (st->wifi_state == APP_WIFI_CONNECTING) {
+            snprintf(buf, sizeof(buf),
+                     "Connecting to %s...\nDrying runs automatically even without Wi-Fi.",
+                     st->wifi_ssid);
+        } else if (st->wifi_state == APP_WIFI_FAILED) {
+            snprintf(buf, sizeof(buf),
+                     "Connection failed\nDrying runs automatically even without Wi-Fi.");
+        } else {
+            snprintf(buf, sizeof(buf),
+                     "Not connected\nDrying runs automatically even without Wi-Fi.");
+        }
+        set_label_if_changed(objects.lbl_11_wifi_info, buf);
+    }
+
+    if (objects.lbl_12_mac_top != NULL) {
+        snprintf(buf, sizeof(buf), "MAC: %s", st->mac_addr);
+        set_label_if_changed(objects.lbl_12_mac_top, buf);
+    }
+    if (objects.lbl_12_mac != NULL) {
+        set_label_if_changed(objects.lbl_12_mac, st->mac_addr);
+    }
+    if (objects.lbl_12_ip != NULL) {
+        set_label_if_changed(objects.lbl_12_ip, st->wifi_connected ? st->ip_addr : "--");
+    }
+    if (objects.lbl_12_rssi != NULL) {
+        if (st->wifi_connected) {
+            snprintf(buf, sizeof(buf), "%d dBm (%s)",
+                     (int)st->wifi_rssi_dbm, rssi_quality_label(st->wifi_rssi_dbm));
+            set_label_if_changed(objects.lbl_12_rssi, buf);
+        } else {
+            set_label_if_changed(objects.lbl_12_rssi, "--");
+        }
+    }
+
+    uint32_t dot_col = theme_colors[active_theme_index][22];
+    const char *state_txt = "Not Connected";
+    const char *net_txt = "No active network";
+    const char *sync_txt = "Offline mode - drying works normally";
+
+    if (st->wifi_state == APP_WIFI_CONNECTED) {
+        dot_col = theme_colors[active_theme_index][28];
+        state_txt = "Connected";
+        snprintf(buf, sizeof(buf), "Network: %s", st->wifi_ssid);
+        net_txt = buf;
+        sync_txt = "Wi-Fi Online - Ready for cloud sync";
+    } else if (st->wifi_state == APP_WIFI_CONNECTING) {
+        dot_col = theme_colors[active_theme_index][26];
+        state_txt = "Connecting...";
+        snprintf(buf, sizeof(buf), "Network: %s", st->wifi_ssid);
+        net_txt = buf;
+        sync_txt = "Authenticating with router...";
+    } else if (st->wifi_state == APP_WIFI_FAILED) {
+        dot_col = theme_colors[active_theme_index][29];
+        state_txt = "Connection Failed";
+        snprintf(buf, sizeof(buf), "Network: %s", st->wifi_ssid);
+        net_txt = buf;
+        sync_txt = (st->wifi_error[0] != '\0') ? st->wifi_error : "Unable to connect to router";
+    }
+
+    if (objects.dot_12_conn != NULL) {
+        lv_obj_set_style_bg_color(objects.dot_12_conn, lv_color_hex(dot_col),
+                                  LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    set_label_if_changed(objects.lbl_12_conn_state, state_txt);
+    set_label_if_changed(objects.lbl_12_conn_net, net_txt);
+    set_label_if_changed(objects.lbl_12_conn_sync, sync_txt);
+
+    if (objects.btn_12_forget != NULL) {
+        bool can_forget = st->wifi_connected || st->wifi_has_saved ||
+                          st->wifi_state == APP_WIFI_CONNECTING;
+        if (can_forget) {
+            lv_obj_clear_state(objects.btn_12_forget, LV_STATE_DISABLED);
+        } else {
+            lv_obj_add_state(objects.btn_12_forget, LV_STATE_DISABLED);
+        }
+    }
+}
+
+static void refresh_wifi_scan_ui(const app_state_t *st)
+{
+    bool is_scanning = false;
+    uint32_t scan_gen = 0;
+    s_displayed_ap_count = wifi_manager_get_scan_results(
+        s_displayed_aps, WIFI_MANAGER_MAX_APS, &is_scanning, &scan_gen);
+    s_last_wifi_scan_gen = scan_gen;
+
+    char buf[80];
+    if (is_scanning) {
+        if (objects.dot_12_scan != NULL) {
+            lv_obj_set_style_bg_color(objects.dot_12_scan,
+                                      lv_color_hex(theme_colors[active_theme_index][26]),
+                                      LV_PART_MAIN | LV_STATE_DEFAULT);
+        }
+        set_label_if_changed(objects.lbl_12_scan, "Scanning for nearby routers...");
+        if (objects.btn_12_rescan != NULL) {
+            lv_obj_add_state(objects.btn_12_rescan, LV_STATE_DISABLED);
+        }
+    } else {
+        if (objects.btn_12_rescan != NULL) {
+            lv_obj_clear_state(objects.btn_12_rescan, LV_STATE_DISABLED);
+        }
+        if (s_displayed_ap_count == 0) {
+            if (objects.dot_12_scan != NULL) {
+                lv_obj_set_style_bg_color(objects.dot_12_scan,
+                                          lv_color_hex(theme_colors[active_theme_index][13]),
+                                          LV_PART_MAIN | LV_STATE_DEFAULT);
+            }
+            set_label_if_changed(objects.lbl_12_scan, "No 2.4 GHz networks found");
+        } else {
+            if (objects.dot_12_scan != NULL) {
+                lv_obj_set_style_bg_color(objects.dot_12_scan,
+                                          lv_color_hex(theme_colors[active_theme_index][28]),
+                                          LV_PART_MAIN | LV_STATE_DEFAULT);
+            }
+            const char *plural = (s_displayed_ap_count == 1) ? "" : "s";
+            if (st->wifi_connected) {
+                snprintf(buf, sizeof(buf), "Connected  \xe2\x80\xa2  %u network%s found",
+                         (unsigned)s_displayed_ap_count, plural);
+            } else {
+                snprintf(buf, sizeof(buf), "%u network%s found",
+                         (unsigned)s_displayed_ap_count, plural);
+            }
+            set_label_if_changed(objects.lbl_12_scan, buf);
+        }
+    }
+
+    for (size_t i = 0; i < WIFI_MANAGER_MAX_APS; i++) {
+        wifi_row_ui_t *r = &s_wifi_rows[i];
+        if (r->btn == NULL) {
+            continue;
+        }
+        if (i >= s_displayed_ap_count) {
+            lv_obj_add_flag(r->btn, LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+
+        const wifi_ap_entry_t *ap = &s_displayed_aps[i];
+        bool is_open = (ap->sec_type == WIFI_SEC_OPEN);
+        bool is_conn_row = (i == 0 && ap->is_connected);
+
+        lv_obj_clear_flag(r->btn, LV_OBJ_FLAG_HIDDEN);
+        if (r->lbl_ssid != NULL) {
+            set_label_if_changed(r->lbl_ssid, ap->ssid);
+        }
+        if (r->img_sig != NULL) {
+            lv_img_set_src(r->img_sig, rssi_signal_icon(ap->rssi));
+        }
+
+        if (is_conn_row) {
+            lv_obj_set_style_bg_color(r->btn,
+                                      lv_color_hex(theme_colors[active_theme_index][10]),
+                                      LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_bg_color(r->btn,
+                                      lv_color_hex(theme_colors[active_theme_index][34]),
+                                      LV_PART_MAIN | LV_STATE_PRESSED);
+            if (r->dot != NULL) {
+                lv_obj_clear_flag(r->dot, LV_OBJ_FLAG_HIDDEN);
+            }
+            if (r->lbl_ssid != NULL) {
+                lv_obj_set_pos(r->lbl_ssid, 36, 16);
+                lv_obj_set_width(r->lbl_ssid, 390);
+            }
+            if (r->lbl_sub != NULL) {
+                lv_obj_set_pos(r->lbl_sub, 36, 36);
+                snprintf(buf, sizeof(buf), "2.4 GHz \xe2\x80\xa2 %s \xe2\x80\xa2 Saved",
+                         wifi_manager_sec_display(ap->sec_type));
+                set_label_if_changed(r->lbl_sub, buf);
+            }
+            if (r->img_lock != NULL) {
+                if (is_open) {
+                    lv_obj_add_flag(r->img_lock, LV_OBJ_FLAG_HIDDEN);
+                } else {
+                    lv_obj_set_pos(r->img_lock, 465, 26);
+                    lv_obj_clear_flag(r->img_lock, LV_OBJ_FLAG_HIDDEN);
+                }
+            }
+            if (r->img_sig != NULL) {
+                lv_obj_set_pos(r->img_sig, is_open ? 463 : 439, 25);
+            }
+            if (r->lbl_tag != NULL) {
+                lv_obj_set_pos(r->lbl_tag, 478, 25);
+                lv_obj_set_width(r->lbl_tag, 80);
+                lv_obj_set_style_text_color(r->lbl_tag,
+                                            lv_color_hex(theme_colors[active_theme_index][28]),
+                                            LV_PART_MAIN | LV_STATE_DEFAULT);
+                set_label_if_changed(r->lbl_tag, "CONNECTED");
+            }
+        } else {
+            lv_obj_set_style_bg_color(r->btn,
+                                      lv_color_hex(theme_colors[active_theme_index][3]),
+                                      LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_bg_color(r->btn,
+                                      lv_color_hex(theme_colors[active_theme_index][38]),
+                                      LV_PART_MAIN | LV_STATE_PRESSED);
+            if (r->dot != NULL) {
+                lv_obj_add_flag(r->dot, LV_OBJ_FLAG_HIDDEN);
+            }
+            if (r->lbl_ssid != NULL) {
+                lv_obj_set_pos(r->lbl_ssid, 16, 16);
+                lv_obj_set_width(r->lbl_ssid, 410);
+            }
+            if (r->lbl_sub != NULL) {
+                lv_obj_set_pos(r->lbl_sub, 16, 36);
+                snprintf(buf, sizeof(buf), "2.4 GHz \xe2\x80\xa2 %s",
+                         wifi_manager_sec_display(ap->sec_type));
+                set_label_if_changed(r->lbl_sub, buf);
+            }
+            if (r->img_lock != NULL) {
+                if (is_open) {
+                    lv_obj_add_flag(r->img_lock, LV_OBJ_FLAG_HIDDEN);
+                } else {
+                    lv_obj_set_pos(r->img_lock, 503, 26);
+                    lv_obj_clear_flag(r->img_lock, LV_OBJ_FLAG_HIDDEN);
+                }
+            }
+            if (r->img_sig != NULL) {
+                lv_obj_set_pos(r->img_sig, is_open ? 501 : 477, 25);
+            }
+            if (r->lbl_tag != NULL) {
+                lv_obj_set_pos(r->lbl_tag, 514, 25);
+                lv_obj_set_width(r->lbl_tag, 44);
+                lv_obj_set_style_text_color(r->lbl_tag,
+                                            lv_color_hex(theme_colors[active_theme_index][14]),
+                                            LV_PART_MAIN | LV_STATE_DEFAULT);
+                set_label_if_changed(r->lbl_tag, wifi_manager_sec_label(ap->sec_type));
+            }
+        }
+    }
+}
+
 static void on_open_wifi_setup(lv_event_t *e)
 {
     (void)e;
+    app_state_t st;
+    app_state_get(&st);
+    refresh_wifi_status_ui(&st);
     nav_to(SCREEN_ID_P2_12_WIFI_SETUP);
+    (void)wifi_manager_scan();
+    refresh_wifi_scan_ui(&st);
 }
 
 static void on_wifi_back_settings(lv_event_t *e)
@@ -740,51 +1094,60 @@ static void on_wifi_back_settings(lv_event_t *e)
 static void on_wifi_rescan(lv_event_t *e)
 {
     (void)e;
-    s_rescan_running = true;
-    s_rescan_start_us = esp_timer_get_time();
-    if (objects.lbl_12_scan) {
-        lv_label_set_text(objects.lbl_12_scan, "Scanning...");
-    }
-    if (objects.dot_12_scan) {
-        lv_obj_set_style_bg_color(objects.dot_12_scan, lv_color_hex(0xD4842A),
-                                  LV_PART_MAIN | LV_STATE_DEFAULT);
-    }
+    (void)wifi_manager_scan();
+    app_state_t st;
+    app_state_get(&st);
+    refresh_wifi_scan_ui(&st);
 }
 
 static void on_wifi_forget(lv_event_t *e)
 {
     (void)e;
-    s_wifi_connected_sim = false;
-    if (objects.lbl_12_conn_state) lv_label_set_text(objects.lbl_12_conn_state, "Not connected");
-    if (objects.lbl_12_conn_net) lv_label_set_text(objects.lbl_12_conn_net, "No active network");
-    if (objects.dot_12_conn) {
-        lv_obj_set_style_bg_color(objects.dot_12_conn, lv_color_hex(0x3B4352),
-                                  LV_PART_MAIN | LV_STATE_DEFAULT);
-    }
-    if (objects.lbl_11_wifi_info) lv_label_set_text(objects.lbl_11_wifi_info, "Not connected");
+    (void)wifi_manager_forget();
 }
 
 static void on_wifi_net_click(lv_event_t *e)
 {
-    lv_obj_t *btn = lv_event_get_target(e);
-    const char *fallback = (const char *)lv_event_get_user_data(e);
-    lv_obj_t *lbl = find_first_label(btn);
-    const char *ssid = (lbl != NULL) ? lv_label_get_text(lbl) : fallback;
-    if (ssid == NULL || ssid[0] == '\0') {
-        ssid = fallback;
+    size_t idx = (size_t)(uintptr_t)lv_event_get_user_data(e);
+    if (idx >= s_displayed_ap_count) {
+        return;
     }
 
-    strncpy(s_selected_ssid, ssid, sizeof(s_selected_ssid) - 1);
-    s_selected_ssid[sizeof(s_selected_ssid) - 1] = '\0';
+    const wifi_ap_entry_t *ap = &s_displayed_aps[idx];
+    if (ap->is_connected) {
+        return;
+    }
 
-    char buf[64];
+    if (ap->sec_type == WIFI_SEC_OPEN) {
+        ESP_LOGI(TAG, "Connecting directly to open network '%s'", ap->ssid);
+        (void)wifi_manager_connect(ap->ssid, "");
+        return;
+    }
+
+    strlcpy(s_selected_ssid, ap->ssid, sizeof(s_selected_ssid));
+    s_selected_sec = ap->sec_type;
+
+    char buf[80];
     if (objects.lbl_12b_title) {
         snprintf(buf, sizeof(buf), "Connect to %s", s_selected_ssid);
         lv_label_set_text(objects.lbl_12b_title, buf);
     }
+    if (objects.obj283) {
+        snprintf(buf, sizeof(buf), "2.4 GHz \xe2\x80\xa2 %s",
+                 wifi_manager_sec_display(s_selected_sec));
+        lv_label_set_text(objects.obj283, buf);
+    }
     if (objects.lbl_12b_prompt) {
         snprintf(buf, sizeof(buf), "Enter Password for %s", s_selected_ssid);
         lv_label_set_text(objects.lbl_12b_prompt, buf);
+    }
+    if (objects.obj284) {
+        lv_label_set_text(objects.obj284, (s_selected_sec == WIFI_SEC_WEP)
+                                              ? "Min. 5 characters"
+                                              : "Min. 8 characters");
+        lv_obj_set_style_text_color(objects.obj284,
+                                    lv_color_hex(theme_colors[active_theme_index][19]),
+                                    LV_PART_MAIN | LV_STATE_DEFAULT);
     }
     if (objects.ta_12b_password) {
         lv_textarea_set_text(objects.ta_12b_password, "");
@@ -818,19 +1181,34 @@ static void on_wifi_pwd_show_toggle(lv_event_t *e)
 static void on_wifi_pwd_connect(lv_event_t *e)
 {
     (void)e;
-    s_wifi_connected_sim = true;
-    char buf[64];
-    if (objects.lbl_12_conn_state) lv_label_set_text(objects.lbl_12_conn_state, "Connected (Preview)");
-    if (objects.lbl_12_conn_net) lv_label_set_text(objects.lbl_12_conn_net, s_selected_ssid);
-    if (objects.dot_12_conn) {
-        lv_obj_set_style_bg_color(objects.dot_12_conn, lv_color_hex(0x4DA870),
-                                  LV_PART_MAIN | LV_STATE_DEFAULT);
+    if (objects.ta_12b_password == NULL) {
+        return;
     }
-    if (objects.lbl_11_wifi_info) {
-        snprintf(buf, sizeof(buf), "Connected  \xe2\x80\xa2  %s", s_selected_ssid);
-        lv_label_set_text(objects.lbl_11_wifi_info, buf);
+    const char *pwd = lv_textarea_get_text(objects.ta_12b_password);
+    size_t pwd_len = (pwd != NULL) ? strlen(pwd) : 0;
+
+    if (s_selected_sec >= WIFI_SEC_WPA && pwd_len < 8) {
+        if (objects.obj284) {
+            lv_label_set_text(objects.obj284, "Need 8+ characters");
+            lv_obj_set_style_text_color(objects.obj284,
+                                        lv_color_hex(theme_colors[active_theme_index][29]),
+                                        LV_PART_MAIN | LV_STATE_DEFAULT);
+        }
+        return;
     }
-    ESP_LOGI(TAG, "Wi-Fi connect requested for SSID '%s' (Phase 2 wires real STA)", s_selected_ssid);
+    if (s_selected_sec == WIFI_SEC_WEP && pwd_len < 5) {
+        if (objects.obj284) {
+            lv_label_set_text(objects.obj284, "Need 5+ characters");
+            lv_obj_set_style_text_color(objects.obj284,
+                                        lv_color_hex(theme_colors[active_theme_index][29]),
+                                        LV_PART_MAIN | LV_STATE_DEFAULT);
+        }
+        return;
+    }
+
+    ESP_LOGI(TAG, "Connecting to Wi-Fi SSID '%s' (%s)",
+             s_selected_ssid, wifi_manager_sec_display(s_selected_sec));
+    (void)wifi_manager_connect(s_selected_ssid, pwd);
     nav_to(SCREEN_ID_P2_12_WIFI_SETUP);
 }
 
@@ -958,14 +1336,13 @@ esp_err_t ui_controller_init(void)
     bind_click(objects.btn_11_demo, on_demo_toggle, NULL);
 
     /* 12 Wi-Fi Setup */
+    init_wifi_rows_ui();
     bind_click(objects.btn_12_back, on_wifi_back_settings, NULL);
     bind_click(objects.btn_12_rescan, on_wifi_rescan, NULL);
     bind_click(objects.btn_12_forget, on_wifi_forget, NULL);
-    bind_click(objects.btn_12_net_1, on_wifi_net_click, "FarmHouse_2.4G");
-    bind_click(objects.btn_12_net_2, on_wifi_net_click, "Arawmatic_AP");
-    bind_click(objects.btn_12_net_3, on_wifi_net_click, "PLDT_HomeFiber");
-    bind_click(objects.btn_12_net_4, on_wifi_net_click, "Lea_Phone_Hotspot");
-    bind_click(objects.btn_12_net_5, on_wifi_net_click, "DryingShed_Guest");
+    for (uintptr_t i = 0; i < WIFI_MANAGER_MAX_APS; i++) {
+        bind_click(s_wifi_rows[i].btn, on_wifi_net_click, (void *)i);
+    }
 
     /* 12b Wi-Fi Password */
     bind_click(objects.btn_12b_back, on_wifi_pwd_back, NULL);
@@ -1069,23 +1446,23 @@ void ui_controller_tick(void)
         }
     }
 
-    /* Simulated Wi-Fi rescan completion */
-    if (s_rescan_running && (now_us - s_rescan_start_us) >= RESCAN_DONE_US) {
-        s_rescan_running = false;
-        if (objects.lbl_12_scan) {
-            lv_label_set_text(objects.lbl_12_scan,
-                              s_wifi_connected_sim ? "Connected  \xe2\x80\xa2  5 networks found"
-                                                   : "5 networks found");
-        }
-        if (objects.dot_12_scan) {
-            lv_obj_set_style_bg_color(objects.dot_12_scan, lv_color_hex(0x4DA870),
-                                      LV_PART_MAIN | LV_STATE_DEFAULT);
-        }
+    /* Sync real Wi-Fi status & scan list on generation changes */
+    app_state_t st;
+    app_state_get(&st);
+
+    uint32_t wifi_state_gen = wifi_manager_get_state_gen();
+    if (wifi_state_gen != s_last_wifi_state_gen) {
+        s_last_wifi_state_gen = wifi_state_gen;
+        refresh_wifi_status_ui(&st);
+    }
+
+    uint32_t scan_gen = 0;
+    (void)wifi_manager_get_scan_results(NULL, 0, NULL, &scan_gen);
+    if (scan_gen != s_last_wifi_scan_gen) {
+        refresh_wifi_scan_ui(&st);
     }
 
     /* Idle auto-dim handling */
-    app_state_t st;
-    app_state_get(&st);
     uint32_t idle_ms = lv_disp_get_inactive_time(NULL);
     if (st.settings.auto_dim_enabled) {
         if (!s_is_dimmed && idle_ms >= AUTO_DIM_TIMEOUT_MS) {
