@@ -1,0 +1,21 @@
+# ESP-IDF build & managed component artifacts
+**/build/
+**/managed_components/
+**/sdkconfig
+**/sdkconfig.old
+**/dependencies.lock
+
+# Node / Vite build artifacts (arawmatic-presentation)
+**/node_modules/
+**/dist/
+*.tsbuildinfo
+.env
+.env.*
+
+# Editor / OS metadata
+.vscode/
+.idea/
+*.swp
+*.bak
+Thumbs.db
+.DS_Store

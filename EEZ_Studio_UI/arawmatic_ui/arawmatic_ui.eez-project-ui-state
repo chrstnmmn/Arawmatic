@@ -1,0 +1,1357 @@
+{
+  "navigation": {
+    "selectedUserPageObject": "[arawmatic_ui.eez-project]:/userPages/13",
+    "subnavigationSelectedItems": {},
+    "projectExplorerSelectedGroup": "PAGES",
+    "propertiesDialogOpened": false
+  },
+  "layoutModel": {
+    "rootProjectExplorer": {
+      "version": 3,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [],
+        "layout": {
+          "type": "row",
+          "id": "#a41e4a38-3a32-4c91-a144-e7605b9ffdcf",
+          "children": [
+            {
+              "type": "tabset",
+              "id": "EDITORS",
+              "selected": -1,
+              "enableDeleteWhenEmpty": false,
+              "enableClose": false,
+              "children": []
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    },
+    "rootEditor": {
+      "version": 116,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [
+          {
+            "location": "top",
+            "type": "border",
+            "children": []
+          },
+          {
+            "location": "right",
+            "type": "border",
+            "size": 240,
+            "children": [
+              {
+                "type": "tab",
+                "id": "styles",
+                "name": "Styles",
+                "component": "styles",
+                "enableClose": false,
+                "icon": "material:format_color_fill"
+              },
+              {
+                "type": "tab",
+                "id": "fonts",
+                "name": "Fonts",
+                "component": "fonts",
+                "enableClose": false,
+                "icon": "material:font_download"
+              },
+              {
+                "type": "tab",
+                "id": "bitmaps",
+                "name": "Bitmaps",
+                "component": "bitmaps",
+                "enableClose": false,
+                "icon": "material:image"
+              },
+              {
+                "type": "tab",
+                "id": "themes",
+                "name": "Themes",
+                "component": "themesSideView",
+                "enableClose": false,
+                "icon": "svg:palette"
+              },
+              {
+                "type": "tab",
+                "id": "lvgl-groups",
+                "name": "Groups",
+                "component": "lvgl-groups",
+                "enableClose": false,
+                "icon": "material:view_compact"
+              }
+            ]
+          },
+          {
+            "location": "bottom",
+            "type": "border",
+            "children": [
+              {
+                "type": "tab",
+                "id": "CHECKS",
+                "name": "Checks",
+                "component": "checksMessages",
+                "enableClose": false
+              },
+              {
+                "type": "tab",
+                "id": "OUTPUT",
+                "name": "Output",
+                "component": "outputMessages",
+                "enableClose": false
+              },
+              {
+                "type": "tab",
+                "id": "SEARCH",
+                "name": "Search",
+                "component": "search",
+                "enableClose": false
+              },
+              {
+                "type": "tab",
+                "id": "REFERENCES",
+                "name": "References",
+                "component": "references",
+                "enableClose": false
+              }
+            ]
+          },
+          {
+            "location": "left",
+            "type": "border",
+            "size": 240,
+            "children": []
+          }
+        ],
+        "layout": {
+          "type": "row",
+          "id": "#dbb7bea2-8dc6-487b-935e-2bec8fa852a1",
+          "children": [
+            {
+              "type": "row",
+              "id": "#a68f1bda-4a79-4cd6-bf8e-f8fd66088a68",
+              "weight": 14.727055118080584,
+              "children": [
+                {
+                  "type": "tabset",
+                  "id": "#39a71f62-6123-49fc-933d-da7df48d8432",
+                  "weight": 33.26678921431636,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "PAGES",
+                      "name": "Pages",
+                      "component": "pages",
+                      "enableClose": false,
+                      "icon": "svg:pages"
+                    },
+                    {
+                      "type": "tab",
+                      "id": "WIDGETS",
+                      "name": "User Widgets",
+                      "component": "widgets",
+                      "enableClose": false,
+                      "icon": "svg:user_widgets"
+                    },
+                    {
+                      "type": "tab",
+                      "id": "ACTIONS",
+                      "name": "User Actions",
+                      "component": "actions",
+                      "enableClose": false,
+                      "icon": "material:code"
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#3e76a5a5-9e17-47e2-aa50-de3fc6a05b1f",
+                  "weight": 33.40050571284941,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#4e89ecc8-4a47-4bcb-a282-4c5464305e41",
+                      "name": "Widgets Structure",
+                      "component": "flow-structure",
+                      "enableClose": false,
+                      "icon": "svg:hierarchy"
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#9013b239-8328-4dec-bd01-e5db7882b590",
+                  "weight": 33.33270507283422,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "VARIABLES",
+                      "name": "Variables",
+                      "component": "variables",
+                      "enableClose": false,
+                      "icon": "svg:variable"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tabset",
+              "id": "EDITORS",
+              "weight": 65.27277833838342,
+              "enableDeleteWhenEmpty": false,
+              "enableClose": false,
+              "children": [
+                {
+                  "type": "tab",
+                  "id": "#2d464c65-d424-438b-b6c1-34b19b9d705b",
+                  "name": "p2_12b_wifi_password",
+                  "component": "editor",
+                  "config": {
+                    "objectPath": "[arawmatic_ui.eez-project]:/userPages/13",
+                    "permanent": false
+                  },
+                  "icon": "svg:page"
+                }
+              ],
+              "active": true
+            },
+            {
+              "type": "row",
+              "id": "#332d89c7-3769-4632-8881-8816834930e9",
+              "weight": 20.000166543535997,
+              "children": [
+                {
+                  "type": "tabset",
+                  "id": "#fbc84b00-82d3-4c86-8f52-6f59685fbc30",
+                  "weight": 2,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "PROPERTIES",
+                      "name": "Properties",
+                      "component": "propertiesPanel",
+                      "enableClose": false,
+                      "icon": "svg:properties"
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#ef315f3b-8530-4f1b-a3e4-d23c2e4ba50a",
+                  "weight": 1,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "COMPONENTS_PALETTE",
+                      "name": "Components Palette",
+                      "component": "componentsPalette",
+                      "enableClose": false,
+                      "icon": "svg:components"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    },
+    "rootEditorForIEXT": {
+      "version": 5,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [
+          {
+            "location": "top",
+            "type": "border",
+            "children": []
+          },
+          {
+            "location": "right",
+            "type": "border",
+            "size": 240,
+            "children": []
+          },
+          {
+            "location": "bottom",
+            "type": "border",
+            "children": [
+              {
+                "type": "tab",
+                "id": "CHECKS",
+                "name": "Checks",
+                "component": "checksMessages",
+                "enableClose": false
+              },
+              {
+                "type": "tab",
+                "id": "OUTPUT",
+                "name": "Output",
+                "component": "outputMessages",
+                "enableClose": false
+              },
+              {
+                "type": "tab",
+                "id": "SEARCH",
+                "name": "Search",
+                "component": "search",
+                "enableClose": false
+              },
+              {
+                "type": "tab",
+                "id": "REFERENCES",
+                "name": "References",
+                "component": "references",
+                "enableClose": false
+              }
+            ]
+          },
+          {
+            "location": "left",
+            "type": "border",
+            "size": 240,
+            "children": []
+          }
+        ],
+        "layout": {
+          "type": "row",
+          "id": "#93515d93-8286-4636-957f-eb70d2457e40",
+          "children": [
+            {
+              "type": "tabset",
+              "id": "#1787a34c-8287-4881-bdca-21723909ac6e",
+              "weight": 25,
+              "children": [
+                {
+                  "type": "tab",
+                  "id": "iext",
+                  "name": "IEXT",
+                  "component": "extension-definitions",
+                  "enableClose": false,
+                  "icon": "material:extension"
+                }
+              ]
+            },
+            {
+              "type": "tabset",
+              "id": "EDITORS",
+              "weight": 50,
+              "selected": -1,
+              "enableDeleteWhenEmpty": false,
+              "enableClose": false,
+              "children": []
+            },
+            {
+              "type": "tabset",
+              "id": "#c727e8c0-35ab-422a-9fda-9e3a06f65eaa",
+              "weight": 25,
+              "children": [
+                {
+                  "type": "tab",
+                  "id": "PROPERTIES",
+                  "name": "Properties",
+                  "component": "propertiesPanel",
+                  "enableClose": false,
+                  "icon": "svg:properties"
+                }
+              ]
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    },
+    "rootRuntime": {
+      "version": 55,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [],
+        "layout": {
+          "type": "row",
+          "id": "#0140af7f-381e-4460-9dbd-3f327cc6d062",
+          "children": [
+            {
+              "type": "row",
+              "id": "#084c4a44-f039-4102-a3b9-52e40dea2a2b",
+              "weight": 1,
+              "children": [
+                {
+                  "type": "tabset",
+                  "id": "#a020c4fa-3ea9-4175-a2cd-cf403410c02e",
+                  "weight": 1,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "PAGES",
+                      "name": "Pages",
+                      "component": "pages",
+                      "enableClose": false,
+                      "icon": "svg:pages"
+                    },
+                    {
+                      "type": "tab",
+                      "id": "WIDGETS",
+                      "name": "User Widgets",
+                      "component": "widgets",
+                      "enableClose": false,
+                      "icon": "svg:user_widgets"
+                    },
+                    {
+                      "type": "tab",
+                      "id": "ACTIONS",
+                      "name": "User Actions",
+                      "component": "actions",
+                      "enableClose": false,
+                      "icon": "material:code"
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#511aeb0f-5fe2-4526-b744-ca62a632d920",
+                  "weight": 1,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#a1eec8b2-4a20-493b-8463-4a675cc893ac",
+                      "name": "Active Flows",
+                      "component": "active-flows",
+                      "enableClose": false,
+                      "icon": "svg:active_flows_panel"
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#77190523-8719-42f0-8e65-2e3ab2248012",
+                  "weight": 2,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#c9c6e439-9b15-4770-8bd9-4ee2bbd26644",
+                      "name": "Watch",
+                      "component": "watch",
+                      "enableClose": false,
+                      "icon": "svg:watch_panel"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tabset",
+              "id": "RUNTIME-EDITORS",
+              "weight": 3,
+              "enableDeleteWhenEmpty": false,
+              "enableClose": false,
+              "children": [
+                {
+                  "type": "tab",
+                  "id": "#3b3191ca-334d-4174-b835-ca814ba16ad6",
+                  "name": "p2_01_home",
+                  "component": "editor",
+                  "config": {
+                    "objectPath": "[arawmatic_ui.eez-project]:/userPages/0",
+                    "permanent": false
+                  },
+                  "icon": "svg:page"
+                }
+              ],
+              "active": true
+            },
+            {
+              "type": "row",
+              "id": "#e943d0fc-334c-4d37-a980-03d9cae71faa",
+              "weight": 1,
+              "children": [
+                {
+                  "type": "tabset",
+                  "id": "#80d5b4ab-8cbb-49a3-b4f2-135894643bdc",
+                  "weight": 1,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#e45567dd-7b6e-4c95-8a6c-0ee55e0db487",
+                      "name": "Queue",
+                      "component": "queue",
+                      "enableClose": false,
+                      "icon": "svg:queue_panel"
+                    },
+                    {
+                      "type": "tab",
+                      "id": "BREAKPOINTS_PALETTE",
+                      "name": "Breakpoints",
+                      "component": "breakpointsPanel",
+                      "enableClose": false,
+                      "icon": "svg:breakpoints_panel"
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#239c5156-1cb9-4e12-8bf0-9b2c47396ace",
+                  "weight": 2,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "DEBUGGER_LOGS",
+                      "name": "Logs",
+                      "component": "logs",
+                      "enableClose": false,
+                      "icon": "svg:log"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    },
+    "rootDockerSimulator": {
+      "version": 1,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [],
+        "layout": {
+          "type": "row",
+          "id": "#666a873d-98b1-43fc-90d7-825253804428",
+          "children": [
+            {
+              "type": "tabset",
+              "id": "#698994e4-bd9d-40ba-9348-289cf39683a3",
+              "weight": 70,
+              "enableDrop": false,
+              "enableDrag": false,
+              "enableClose": false,
+              "enableTabStrip": true,
+              "children": [
+                {
+                  "type": "tab",
+                  "id": "DOCKER_SIMULATOR_PREVIEW",
+                  "name": "Preview",
+                  "component": "dockerSimulatorPreview",
+                  "enableClose": false,
+                  "icon": "material:computer"
+                }
+              ]
+            },
+            {
+              "type": "row",
+              "id": "#1aea0616-31b9-4040-9b1c-bf855dd9e428",
+              "weight": 30,
+              "children": [
+                {
+                  "type": "tabset",
+                  "id": "#e3d3a1f4-88ba-4852-8c8c-84b0008bfce4",
+                  "weight": 50,
+                  "enableDrop": false,
+                  "enableDrag": false,
+                  "enableClose": false,
+                  "enableTabStrip": true,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "DOCKER_SIMULATOR_LOGS",
+                      "name": "Build Logs",
+                      "component": "dockerSimulatorLogs",
+                      "enableClose": false,
+                      "icon": "svg:log"
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#9bec4478-ded3-4f09-9440-a40013caddaf",
+                  "weight": 50,
+                  "enableDrop": false,
+                  "enableDrag": false,
+                  "enableClose": false,
+                  "enableTabStrip": true,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "DOCKER_SIMULATOR_PREVIEW_LOGS",
+                      "name": "Preview Logs",
+                      "component": "dockerSimulatorPreviewLogs",
+                      "enableClose": false,
+                      "icon": "svg:log"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    },
+    "bitmaps": {
+      "version": 2,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [],
+        "layout": {
+          "type": "row",
+          "id": "#8859d583-0667-4d60-99ce-dbb61ab7d10c",
+          "children": [
+            {
+              "type": "row",
+              "id": "#3d7fc58c-1472-4ff3-b207-2a9f6877b59f",
+              "children": [
+                {
+                  "type": "tabset",
+                  "id": "#7fdaabac-0570-4668-b52d-67141c1f6ba1",
+                  "weight": 75,
+                  "enableDrop": false,
+                  "enableDrag": false,
+                  "enableClose": false,
+                  "enableTabStrip": false,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#925e07bf-f53d-4681-9f24-517e4990b2b3",
+                      "name": "Bitmaps",
+                      "component": "bitmaps",
+                      "enableClose": false
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#1e790bf0-0791-4cdc-ba14-6aa197143b52",
+                  "weight": 25,
+                  "enableDrop": false,
+                  "enableDrag": false,
+                  "enableClose": false,
+                  "enableTabStrip": false,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#252c9bdb-5ca3-4e26-838a-b32d2d817905",
+                      "name": "Preview",
+                      "component": "preview",
+                      "enableClose": false
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    },
+    "fonts": {
+      "version": 1,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [],
+        "layout": {
+          "type": "row",
+          "id": "#0ba7c90b-e0b9-4d4d-b043-52ff3a5cf6fa",
+          "children": [
+            {
+              "type": "tabset",
+              "id": "#c97d84ef-2d5b-495e-a2f5-f32c3bf848d5",
+              "enableDrop": false,
+              "enableDrag": false,
+              "enableClose": false,
+              "enableTabStrip": false,
+              "children": [
+                {
+                  "type": "tab",
+                  "id": "#1adfe873-d8bd-4583-a3ad-1412246aa539",
+                  "component": "glyphs",
+                  "enableClose": false
+                }
+              ]
+            },
+            {
+              "type": "tabset",
+              "id": "#0f40d96f-b03b-47cc-ae8e-5eca69142f78",
+              "enableDrop": false,
+              "enableDrag": false,
+              "enableClose": false,
+              "enableTabStrip": false,
+              "children": [
+                {
+                  "type": "tab",
+                  "id": "#b642af87-feef-4b00-af85-02c8a9035798",
+                  "component": "editor",
+                  "enableClose": false
+                }
+              ]
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    },
+    "scpi": {
+      "version": 3,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [],
+        "layout": {
+          "type": "row",
+          "id": "#bbf988fb-d51c-4b52-a7db-c5cf7e14969a",
+          "children": [
+            {
+              "type": "row",
+              "id": "#4d573f5c-87a3-4b80-a4cc-72ffab5d4e1c",
+              "children": [
+                {
+                  "type": "tabset",
+                  "id": "#75494192-9659-44ab-bd84-3ab12a867a53",
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "SCPI_SUBSYSTEMS",
+                      "name": "Subsystems",
+                      "component": "subsystems",
+                      "enableClose": false
+                    },
+                    {
+                      "type": "tab",
+                      "id": "SCPI_ENUMS",
+                      "name": "Enums",
+                      "component": "enums",
+                      "enableClose": false
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#f08584df-ed83-4096-b669-040e84a202bd",
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "SCPI_COMMANDS",
+                      "name": "Commands",
+                      "component": "commands",
+                      "enableClose": false
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    },
+    "styles": {
+      "version": 2,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [],
+        "layout": {
+          "type": "row",
+          "id": "#5788ea08-b394-4b2b-a7c5-a383c0c37c1d",
+          "children": [
+            {
+              "type": "row",
+              "id": "#8e0ff036-3afc-461d-aac3-2e7ad783e854",
+              "children": [
+                {
+                  "type": "tabset",
+                  "id": "#dfca7f87-5590-4678-bdd3-6402c8a317ec",
+                  "weight": 75,
+                  "enableDrop": false,
+                  "enableDrag": false,
+                  "enableClose": false,
+                  "enableTabStrip": false,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#8aa64b8f-b595-4a30-85bc-eeb8488ae93e",
+                      "name": "Styles",
+                      "component": "styles",
+                      "enableClose": false
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#ceae018d-26e4-4788-a3b1-05864dbaa126",
+                  "weight": 25,
+                  "enableDrop": false,
+                  "enableDrag": false,
+                  "enableClose": false,
+                  "enableTabStrip": false,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#75f81e42-52f4-4479-b0e9-9ee9e64a03da",
+                      "name": "Preview",
+                      "component": "preview",
+                      "enableClose": false
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    },
+    "lvglStyles": {
+      "version": 1,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [],
+        "layout": {
+          "type": "row",
+          "id": "#3149f54a-98bf-4385-aef7-9f85b82ba201",
+          "children": [
+            {
+              "type": "row",
+              "id": "#a3119908-4930-4715-b0a2-41886ae54d2f",
+              "children": [
+                {
+                  "type": "tabset",
+                  "id": "#f557223f-d124-4de4-adac-c55ef5ca8b7e",
+                  "weight": 75,
+                  "enableDrop": false,
+                  "enableDrag": false,
+                  "enableClose": false,
+                  "enableTabStrip": false,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#a9f1fc66-eae3-4653-a914-54cde5142e07",
+                      "name": "Styles",
+                      "component": "styles",
+                      "enableClose": false
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#93c1f851-91fd-4a37-9a93-e44b68ca9615",
+                  "weight": 25,
+                  "enableDrop": false,
+                  "enableDrag": false,
+                  "enableClose": false,
+                  "enableTabStrip": false,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#7f600199-3dbe-49dd-ba49-d683b06ab9a7",
+                      "name": "Preview",
+                      "component": "preview",
+                      "enableClose": false
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    },
+    "themes": {
+      "version": 1,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [],
+        "layout": {
+          "type": "row",
+          "id": "#588c686d-758d-4ac9-9170-38005b11d023",
+          "children": [
+            {
+              "type": "row",
+              "id": "#9ab75210-19c2-4620-a51b-3b09d29e8c8e",
+              "children": [
+                {
+                  "type": "tabset",
+                  "id": "#be8f838e-5d6e-4afa-b921-1b8d6f3955f6",
+                  "enableDrop": false,
+                  "enableDrag": false,
+                  "enableClose": false,
+                  "enableTabStrip": false,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#42afd802-e023-444a-bb7e-f2ae891f3837",
+                      "component": "themes",
+                      "enableClose": false
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#b84312e3-2905-423d-85e8-cfb119f0513e",
+                  "enableDrop": false,
+                  "enableDrag": false,
+                  "enableClose": false,
+                  "enableTabStrip": false,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#acce97f6-ecd6-4783-8988-a4565eb1674c",
+                      "component": "colors",
+                      "enableClose": false
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    },
+    "texts": {
+      "version": 7,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [],
+        "layout": {
+          "type": "row",
+          "id": "#0810bf54-b488-47c8-8f86-5b7d0b9f709a",
+          "children": [
+            {
+              "type": "row",
+              "id": "#7870af02-fce2-4880-a083-3830ed677413",
+              "children": [
+                {
+                  "type": "tabset",
+                  "id": "#2c8444c3-1598-4505-8a59-e077d4917031",
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "TEXT_RESOURCES",
+                      "name": "Text resources",
+                      "component": "resources",
+                      "enableClose": false
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#f1d5d9a2-fc31-435d-9410-239ffe43e547",
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "LANGUAGES",
+                      "name": "Languages",
+                      "component": "languages",
+                      "enableClose": false
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#6e81b073-69c5-4d6f-bc5b-b4a3d91b01a7",
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "TEXTS_STATISTICS",
+                      "name": "Statistics",
+                      "component": "statistics",
+                      "enableClose": false
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    },
+    "lvglGroups": {
+      "version": 3,
+      "json": {
+        "global": {
+          "tabEnableRename": false,
+          "tabSetMinWidth": 50,
+          "tabSetMinHeight": 50,
+          "borderEnableAutoHide": true
+        },
+        "borders": [],
+        "layout": {
+          "type": "row",
+          "id": "#63dd7614-9df6-4104-ac0c-63958abd92e4",
+          "children": [
+            {
+              "type": "row",
+              "id": "#9accd98a-23d9-4064-b4f9-53e30633c90c",
+              "children": [
+                {
+                  "type": "tabset",
+                  "id": "#080f4e2f-f1f1-4dc0-9541-618e3237da02",
+                  "weight": 50,
+                  "enableDrop": false,
+                  "enableDrag": false,
+                  "enableClose": false,
+                  "enableTabStrip": true,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#dc22a709-683c-473e-932a-1daa7ef4d989",
+                      "name": "Groups",
+                      "component": "groups",
+                      "enableClose": false
+                    }
+                  ]
+                },
+                {
+                  "type": "tabset",
+                  "id": "#58aa8467-8189-4cda-a800-90a436364d33",
+                  "weight": 50,
+                  "enableDrop": false,
+                  "enableDrag": false,
+                  "enableClose": false,
+                  "enableTabStrip": true,
+                  "children": [
+                    {
+                      "type": "tab",
+                      "id": "#03d1334a-b916-4775-aac9-9bfa5f33d583",
+                      "name": "Group Widgets",
+                      "component": "order",
+                      "enableClose": false
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "subLayouts": {}
+      }
+    }
+  },
+  "selectedBuildConfiguration": "Default",
+  "features": {},
+  "objects": {
+    "[arawmatic_ui.eez-project]:/userPages/0[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {
+        "0": {}
+      },
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/1[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/2[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/3[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/4[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/5[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/6[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/7[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/8[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/9[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/10[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/11[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/12[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/13[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {
+        "0": {
+          "1": {}
+        }
+      },
+      "transform": {
+        "translate": {
+          "x": -479.9140625,
+          "y": -281.19964599609375
+        },
+        "scale": 0.9373321533203125
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    }
+  },
+  "activeOutputSection": 0,
+  "pageRuntimeFrontFace": true,
+  "breakpoints": {},
+  "watchExpressions": [],
+  "showComponentDescriptions": true,
+  "logsPanelFilter": "all",
+  "selectedStylePropertyName": "",
+  "lvglPart": "MAIN",
+  "lvglState": "DEFAULT",
+  "lvglExpandedPropertiesGroup": [],
+  "showInactiveFlowsInDebugger": true,
+  "globalFlowZoom": true,
+  "flowZoom": 0.9373321533203125,
+  "implementationLanguage": "C"
+}

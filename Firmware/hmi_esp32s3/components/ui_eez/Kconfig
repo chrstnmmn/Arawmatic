@@ -1,0 +1,19 @@
+menu "Arawmatic UI (LVGL 8.4 Compatibility)"
+    # Workaround for idf-component-manager 2.4.6 evaluating LVGL 9.x optional
+    # dependency rules while lvgl/lvgl 8.4.0 is locked. Remove if upgrading to LVGL 9.
+    config LV_USE_LIBJPEG_TURBO
+        bool "LVGL 9 optional dep stub: libjpeg-turbo (keep n on LVGL 8.4)"
+        default n
+
+    config LV_USE_LIBPNG
+        bool "LVGL 9 optional dep stub: libpng (keep n on LVGL 8.4)"
+        default n
+
+    config LV_USE_LZ4
+        bool "LVGL 9 optional dep stub: lz4 (keep n on LVGL 8.4)"
+        default n
+
+    config LV_USE_LZ4_INTERNAL
+        bool "LVGL 9 optional dep stub: lz4 internal (keep n on LVGL 8.4)"
+        default n
+endmenu

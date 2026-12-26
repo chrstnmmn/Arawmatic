@@ -1,0 +1,19 @@
+menu "Arawmatic Control Board"
+
+    config ARAWMATIC_MOCK_SENSORS
+        bool "Use mock sensor readings (bench/vacation mode)"
+        default y
+        help
+            Enable simulated SHT45, BME680, and MLX90640 readings so the
+            ESP32-WROOM-32 control board and ESP32-S3 HMI can be tested
+            over UART without physical sensors or heaters wired.
+
+    config ARAWMATIC_UART_TX_GPIO
+        int "UART TX GPIO (to S3 RX GPIO44)"
+        default 17
+
+    config ARAWMATIC_UART_RX_GPIO
+        int "UART RX GPIO (from S3 TX GPIO43)"
+        default 16
+
+endmenu

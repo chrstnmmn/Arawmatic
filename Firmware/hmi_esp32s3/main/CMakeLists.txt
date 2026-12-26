@@ -1,0 +1,25 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "app_state.c"
+        "ui_controller.c"
+        "ui_thermal.c"
+        "ui_history.c"
+        "storage_spiffs.c"
+        "wifi_manager.c"
+        "uart_master.c"
+        "demo_simulator.c"
+        "cloud_sync.c"
+    INCLUDE_DIRS "."
+    REQUIRES
+        bsp_lcd_7b
+        ui_eez
+        arawmatic_proto
+        lvgl
+        driver
+        spiffs
+        nvs_flash
+        esp_wifi
+        esp_event
+        esp_netif
+)
