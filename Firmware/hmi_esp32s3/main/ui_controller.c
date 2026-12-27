@@ -875,41 +875,38 @@ static void init_wifi_rows_ui(void)
 {
     memset(s_wifi_rows, 0, sizeof(s_wifi_rows));
 
-    s_wifi_rows[0].btn      = objects.btn_12_net_1;
-    s_wifi_rows[0].dot      = objects.obj256;
-    s_wifi_rows[0].lbl_ssid = objects.obj257;
-    s_wifi_rows[0].lbl_sub  = objects.obj258;
-    s_wifi_rows[0].img_sig  = (objects.btn_12_net_1 != NULL) ? lv_obj_get_child(objects.btn_12_net_1, 3) : NULL;
-    s_wifi_rows[0].img_lock = (objects.btn_12_net_1 != NULL) ? lv_obj_get_child(objects.btn_12_net_1, 4) : NULL;
-    s_wifi_rows[0].lbl_tag  = objects.obj259;
+    /* Look up row children via their named parent buttons (never fragile anonymous objNNN IDs) */
+    if (objects.btn_12_net_1 != NULL) {
+        s_wifi_rows[0].btn      = objects.btn_12_net_1;
+        s_wifi_rows[0].dot      = lv_obj_get_child(objects.btn_12_net_1, 0);
+        s_wifi_rows[0].lbl_ssid = lv_obj_get_child(objects.btn_12_net_1, 1);
+        s_wifi_rows[0].lbl_sub  = lv_obj_get_child(objects.btn_12_net_1, 2);
+        s_wifi_rows[0].img_sig  = lv_obj_get_child(objects.btn_12_net_1, 3);
+        s_wifi_rows[0].img_lock = lv_obj_get_child(objects.btn_12_net_1, 4);
+        s_wifi_rows[0].lbl_tag  = lv_obj_get_child(objects.btn_12_net_1, 5);
+    }
 
-    s_wifi_rows[1].btn      = objects.btn_12_net_2;
-    s_wifi_rows[1].lbl_ssid = objects.obj260;
-    s_wifi_rows[1].lbl_sub  = objects.obj261;
-    s_wifi_rows[1].img_sig  = (objects.btn_12_net_2 != NULL) ? lv_obj_get_child(objects.btn_12_net_2, 2) : NULL;
-    s_wifi_rows[1].img_lock = (objects.btn_12_net_2 != NULL) ? lv_obj_get_child(objects.btn_12_net_2, 3) : NULL;
-    s_wifi_rows[1].lbl_tag  = objects.obj262;
+    lv_obj_t *std_btns[3] = {
+        objects.btn_12_net_2, objects.btn_12_net_3, objects.btn_12_net_4
+    };
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *b = std_btns[i];
+        if (b != NULL) {
+            s_wifi_rows[i + 1].btn      = b;
+            s_wifi_rows[i + 1].lbl_ssid = lv_obj_get_child(b, 0);
+            s_wifi_rows[i + 1].lbl_sub  = lv_obj_get_child(b, 1);
+            s_wifi_rows[i + 1].img_sig  = lv_obj_get_child(b, 2);
+            s_wifi_rows[i + 1].img_lock = lv_obj_get_child(b, 3);
+            s_wifi_rows[i + 1].lbl_tag  = lv_obj_get_child(b, 4);
+        }
+    }
 
-    s_wifi_rows[2].btn      = objects.btn_12_net_3;
-    s_wifi_rows[2].lbl_ssid = objects.obj263;
-    s_wifi_rows[2].lbl_sub  = objects.obj264;
-    s_wifi_rows[2].img_sig  = (objects.btn_12_net_3 != NULL) ? lv_obj_get_child(objects.btn_12_net_3, 2) : NULL;
-    s_wifi_rows[2].img_lock = (objects.btn_12_net_3 != NULL) ? lv_obj_get_child(objects.btn_12_net_3, 3) : NULL;
-    s_wifi_rows[2].lbl_tag  = objects.obj265;
-
-    s_wifi_rows[3].btn      = objects.btn_12_net_4;
-    s_wifi_rows[3].lbl_ssid = objects.obj266;
-    s_wifi_rows[3].lbl_sub  = objects.obj267;
-    s_wifi_rows[3].img_sig  = (objects.btn_12_net_4 != NULL) ? lv_obj_get_child(objects.btn_12_net_4, 2) : NULL;
-    s_wifi_rows[3].img_lock = (objects.btn_12_net_4 != NULL) ? lv_obj_get_child(objects.btn_12_net_4, 3) : NULL;
-    s_wifi_rows[3].lbl_tag  = objects.obj268;
-
-    s_wifi_rows[4].btn      = objects.btn_12_net_5;
-    s_wifi_rows[4].lbl_ssid = objects.obj269;
-    s_wifi_rows[4].lbl_sub  = objects.obj270;
-    s_wifi_rows[4].img_sig  = (objects.btn_12_net_5 != NULL) ? lv_obj_get_child(objects.btn_12_net_5, 2) : NULL;
-    s_wifi_rows[4].lbl_tag  = objects.obj271;
     if (objects.btn_12_net_5 != NULL) {
+        s_wifi_rows[4].btn      = objects.btn_12_net_5;
+        s_wifi_rows[4].lbl_ssid = lv_obj_get_child(objects.btn_12_net_5, 0);
+        s_wifi_rows[4].lbl_sub  = lv_obj_get_child(objects.btn_12_net_5, 1);
+        s_wifi_rows[4].img_sig  = lv_obj_get_child(objects.btn_12_net_5, 2);
+        s_wifi_rows[4].lbl_tag  = lv_obj_get_child(objects.btn_12_net_5, 3);
         lv_obj_t *lock_img = lv_img_create(objects.btn_12_net_5);
         lv_obj_set_pos(lock_img, 503, 26);
         lv_obj_set_size(lock_img, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
@@ -1250,20 +1247,26 @@ static void on_wifi_net_click(lv_event_t *e)
         snprintf(buf, sizeof(buf), "Connect to %s", s_selected_ssid);
         lv_label_set_text(objects.lbl_12b_title, buf);
     }
-    if (objects.obj283) {
+    lv_obj_t *lbl_12b_sec = (objects.panel_12b_topbar != NULL)
+                                ? lv_obj_get_child(objects.panel_12b_topbar, 2)
+                                : NULL;
+    lv_obj_t *lbl_12b_hint = (objects.panel_12b_input != NULL)
+                                 ? lv_obj_get_child(objects.panel_12b_input, 1)
+                                 : NULL;
+    if (lbl_12b_sec) {
         snprintf(buf, sizeof(buf), "2.4 GHz \xe2\x80\xa2 %s",
                  wifi_manager_sec_display(s_selected_sec));
-        lv_label_set_text(objects.obj283, buf);
+        lv_label_set_text(lbl_12b_sec, buf);
     }
     if (objects.lbl_12b_prompt) {
         snprintf(buf, sizeof(buf), "Enter Password for %s", s_selected_ssid);
         lv_label_set_text(objects.lbl_12b_prompt, buf);
     }
-    if (objects.obj284) {
-        lv_label_set_text(objects.obj284, (s_selected_sec == WIFI_SEC_WEP)
-                                              ? "Min. 5 characters"
-                                              : "Min. 8 characters");
-        lv_obj_set_style_text_color(objects.obj284,
+    if (lbl_12b_hint) {
+        lv_label_set_text(lbl_12b_hint, (s_selected_sec == WIFI_SEC_WEP)
+                                            ? "Min. 5 characters"
+                                            : "Min. 8 characters");
+        lv_obj_set_style_text_color(lbl_12b_hint,
                                     lv_color_hex(theme_colors[active_theme_index][19]),
                                     LV_PART_MAIN | LV_STATE_DEFAULT);
     }
@@ -1305,19 +1308,22 @@ static void on_wifi_pwd_connect(lv_event_t *e)
     const char *pwd = lv_textarea_get_text(objects.ta_12b_password);
     size_t pwd_len = (pwd != NULL) ? strlen(pwd) : 0;
 
+    lv_obj_t *lbl_12b_hint = (objects.panel_12b_input != NULL)
+                                 ? lv_obj_get_child(objects.panel_12b_input, 1)
+                                 : NULL;
     if (s_selected_sec >= WIFI_SEC_WPA && pwd_len < 8) {
-        if (objects.obj284) {
-            lv_label_set_text(objects.obj284, "Need 8+ characters");
-            lv_obj_set_style_text_color(objects.obj284,
+        if (lbl_12b_hint) {
+            lv_label_set_text(lbl_12b_hint, "Need 8+ characters");
+            lv_obj_set_style_text_color(lbl_12b_hint,
                                         lv_color_hex(theme_colors[active_theme_index][29]),
                                         LV_PART_MAIN | LV_STATE_DEFAULT);
         }
         return;
     }
     if (s_selected_sec == WIFI_SEC_WEP && pwd_len < 5) {
-        if (objects.obj284) {
-            lv_label_set_text(objects.obj284, "Need 5+ characters");
-            lv_obj_set_style_text_color(objects.obj284,
+        if (lbl_12b_hint) {
+            lv_label_set_text(lbl_12b_hint, "Need 5+ characters");
+            lv_obj_set_style_text_color(lbl_12b_hint,
                                         lv_color_hex(theme_colors[active_theme_index][29]),
                                         LV_PART_MAIN | LV_STATE_DEFAULT);
         }
