@@ -24,7 +24,6 @@ static const char *TAG = "ui_controller";
 #define PREFLIGHT_STEP_US      (1000000LL)  /* 1.0s per check (5s total) */
 #define PREFLIGHT_HOLD_DONE_US (600000LL)   /* Show 5/5 OK briefly before baking */
 #define TELEMETRY_UI_US        (500000LL)   /* 2 Hz live label check (dirty-only) */
-#define THERMAL_HOME_US      (1500000LL)  /* 0.67 Hz thermal update on Home */
 #define THERMAL_ACTIVE_US    (1000000LL)  /* 1 Hz thermal update on active screens */
 #define AUTO_DIM_TIMEOUT_MS  (300000U)    /* 5 min idle auto-dim */
 #define AUTO_DIM_PCT         (40U)        /* Safe flicker-free AP3032 floor */
@@ -491,11 +490,9 @@ static void refresh_active_telemetry_ui(void)
     bool ht_on = (t->actuator_bits & ARAWMATIC_ACT_HEATER) != 0;
     bool fn_on = (t->actuator_bits & ARAWMATIC_ACT_FAN) != 0;
 
-    /* Determine whether active screen contains a thermal heatmap widget */
+    /* Determine whether active screen contains a live thermal heatmap widget */
     lv_obj_t *thermal_img = NULL;
-    int64_t thermal_period_us = THERMAL_ACTIVE_US;
     switch (s_active_screen) {
-    case SCREEN_ID_P2_01_HOME:       thermal_img = objects.img_01_thermal;  thermal_period_us = THERMAL_HOME_US; break;
     case SCREEN_ID_P2_03_SUN_BAKING: thermal_img = objects.img_03_thermal;  break;
     case SCREEN_ID_P2_04_CLOUD_REST: thermal_img = objects.img_04_thermal;  break;
     case SCREEN_ID_P2_05_AERATION:   thermal_img = objects.img_05_thermal;  break;
@@ -503,7 +500,7 @@ static void refresh_active_telemetry_ui(void)
     default: break;
     }
 
-    if (thermal_img != NULL && (s_last_thermal_us == 0 || (now_us - s_last_thermal_us) >= thermal_period_us)) {
+    if (thermal_img != NULL && (s_last_thermal_us == 0 || (now_us - s_last_thermal_us) >= THERMAL_ACTIVE_US)) {
         s_last_thermal_us = now_us;
         demo_simulator_get_thermal_frame(s_thermal_frame);
         ui_thermal_update_frame(s_thermal_frame);
@@ -525,9 +522,9 @@ static void refresh_active_telemetry_ui(void)
         set_actuator_dot(objects.dot_01_uv, objects.lbl_01_uv, uv_on, 0xD4842A, "UV");
         set_actuator_dot(objects.dot_01_heater, objects.lbl_01_heater, ht_on, 0xD4842A, "Heater");
         set_actuator_dot(objects.dot_01_fan, objects.lbl_01_fan, fn_on, 0x4DA870, "Fan");
-        if (objects.lbl_01_t_min) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_min_c); set_label_if_changed(objects.lbl_01_t_min, buf); }
-        if (objects.lbl_01_t_avg) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_avg_c); set_label_if_changed(objects.lbl_01_t_avg, buf); }
-        if (objects.lbl_01_t_max) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_max_c); set_label_if_changed(objects.lbl_01_t_max, buf); }
+        set_label_if_changed(objects.lbl_01_t_min, "-- \xc2\xb0""C");
+        set_label_if_changed(objects.lbl_01_t_avg, "-- \xc2\xb0""C");
+        set_label_if_changed(objects.lbl_01_t_max, "-- \xc2\xb0""C");
         break;
 
     case SCREEN_ID_P2_03_SUN_BAKING:
@@ -1617,6 +1614,38 @@ esp_err_t ui_controller_init(void)
     bind_click(objects.btn_01_start_drying, on_start_drying, NULL);
     bind_click(objects.btn_01_history, on_open_history, NULL);
     bind_click(objects.btn_01_settings, on_open_settings, NULL);
+    if (objects.img_01_thermal != NULL) {
+        lv_obj_add_flag(objects.img_01_thermal, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (objects.panel_01_ir_clip != NULL) {
+        lv_obj_t *lbl_title = lv_label_create(objects.panel_01_ir_clip);
+        lv_label_set_text_static(lbl_title, "Standby");
+        lv_obj_set_style_text_font(lbl_title, &ui_font_inter_sb_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_color(lbl_title, lv_color_hex(0x8B94A5), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_align(lbl_title, LV_ALIGN_CENTER, 0, -10);
+
+        lv_obj_t *lbl_hint = lv_label_create(objects.panel_01_ir_clip);
+        lv_label_set_text_static(lbl_hint, "Starts when drying begins");
+        lv_obj_set_style_text_font(lbl_hint, &ui_font_inter_r_12, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_color(lbl_hint, lv_color_hex(0x636C7D), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_align(lbl_hint, LV_ALIGN_CENTER, 0, 12);
+    }
+    if (objects.lbl_01_thermal_sub != NULL) {
+        lv_label_set_text_static(objects.lbl_01_thermal_sub, "Standby");
+        lv_obj_set_style_text_color(objects.lbl_01_thermal_sub, lv_color_hex(0x8B94A5), LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    if (objects.lbl_01_t_min != NULL) {
+        lv_label_set_text_static(objects.lbl_01_t_min, "-- \xc2\xb0""C");
+        lv_obj_set_style_text_color(objects.lbl_01_t_min, lv_color_hex(0x8B94A5), LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    if (objects.lbl_01_t_avg != NULL) {
+        lv_label_set_text_static(objects.lbl_01_t_avg, "-- \xc2\xb0""C");
+        lv_obj_set_style_text_color(objects.lbl_01_t_avg, lv_color_hex(0x8B94A5), LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    if (objects.lbl_01_t_max != NULL) {
+        lv_label_set_text_static(objects.lbl_01_t_max, "-- \xc2\xb0""C");
+        lv_obj_set_style_text_color(objects.lbl_01_t_max, lv_color_hex(0x8B94A5), LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
 
     /* 02 Pre-Flight */
     bind_click(objects.btn_02_cancel, on_preflight_cancel, NULL);

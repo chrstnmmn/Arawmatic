@@ -1,4 +1,5 @@
 import {
+  DryerMode,
   HOTSPOT_LIMIT_C,
   type AppLanguage,
   type DeviceStatePayload,
@@ -15,7 +16,12 @@ interface ThermalScreenProps {
 
 export function ThermalScreen({ state, language }: ThermalScreenProps) {
   const s = t(language);
-  const tripped = state.thermalMaxC >= HOTSPOT_LIMIT_C;
+  const isThermalActive =
+    state.mode === DryerMode.SUN_BAKING ||
+    state.mode === DryerMode.CLOUD_REST ||
+    state.mode === DryerMode.AERATION ||
+    state.mode === DryerMode.MANUAL_COOLDOWN;
+  const tripped = isThermalActive && state.thermalMaxC >= HOTSPOT_LIMIT_C;
 
   return (
     <main className="app-main">
@@ -31,19 +37,29 @@ export function ThermalScreen({ state, language }: ThermalScreenProps) {
         <div className="phase-header">
           <div className="phase-header-text">
             <h1 className="phase-title">{s.thermalTitle}</h1>
-            <p className="phase-sub">{s.thermalSub}</p>
+            <p className="phase-sub">{isThermalActive ? s.thermalSub : s.thermalStandbySub}</p>
           </div>
-          <ThermalIcon size={24} color={tripped ? "var(--sig-danger)" : "var(--sig-amber)"} />
+          <ThermalIcon
+            size={24}
+            color={!isThermalActive ? "var(--tx-muted)" : tripped ? "var(--sig-danger)" : "var(--sig-amber)"}
+          />
         </div>
 
-        <ThermalCanvas
-          grid={state.thermalGrid}
-          maxC={state.thermalMaxC}
-          hotspotAlertText={s.thermalHotspotAlert(state.thermalMaxC)}
-          probeText={s.thermalProbeLabel}
-        />
+        {isThermalActive ? (
+          <ThermalCanvas
+            grid={state.thermalGrid}
+            maxC={state.thermalMaxC}
+            hotspotAlertText={s.thermalHotspotAlert(state.thermalMaxC)}
+            probeText={s.thermalProbeLabel}
+          />
+        ) : (
+          <div className="thermal-viewport thermal-viewport--standby" role="status">
+            <span className="thermal-standby-title">{s.thermalStandbyTitle}</span>
+            <span className="thermal-standby-hint">{s.thermalStandbyHint}</span>
+          </div>
+        )}
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, opacity: isThermalActive ? 1 : 0.4 }}>
           <div className="thermal-scale" aria-hidden="true" />
           <div
             style={{
@@ -68,32 +84,52 @@ export function ThermalScreen({ state, language }: ThermalScreenProps) {
           variant="value"
           compact
           label={s.thermalCoolest}
-          value={`${state.thermalMinC.toFixed(1)}°C`}
-          valueColor="var(--sig-cool)"
+          value={isThermalActive ? `${state.thermalMinC.toFixed(1)}°C` : "-- °C"}
+          valueColor={isThermalActive ? "var(--sig-cool)" : "var(--tx-muted)"}
         />
         <MetricCard
           variant="value"
           compact
           label={s.thermalAverage}
-          value={`${state.thermalAvgC.toFixed(1)}°C`}
+          value={isThermalActive ? `${state.thermalAvgC.toFixed(1)}°C` : "-- °C"}
+          valueColor={isThermalActive ? undefined : "var(--tx-muted)"}
         />
         <MetricCard
           variant="value"
           compact
           label={s.thermalHottest}
-          value={`${state.thermalMaxC.toFixed(1)}°C`}
-          valueColor={tripped ? "var(--sig-danger)" : "var(--sig-amber)"}
+          value={isThermalActive ? `${state.thermalMaxC.toFixed(1)}°C` : "-- °C"}
+          valueColor={
+            !isThermalActive ? "var(--tx-muted)" : tripped ? "var(--sig-danger)" : "var(--sig-amber)"
+          }
         />
       </div>
 
-      <div className={`banner ${tripped ? "banner--danger" : "banner--ok"}`}>
+      <div
+        className={`banner ${!isThermalActive ? "banner--info" : tripped ? "banner--danger" : "banner--ok"}`}
+      >
         <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
           <span className="banner-title">{s.thermalInterlockTitle}</span>
-          <span className="banner-sub" style={{ color: tripped ? "#f6d5d2" : "#d6efe0" }}>
-            {tripped ? s.thermalInterlockTrip : s.thermalInterlockSafe}
+          <span
+            className="banner-sub"
+            style={{
+              color: !isThermalActive
+                ? "var(--tx-secondary)"
+                : tripped
+                  ? "#f6d5d2"
+                  : "#d6efe0",
+            }}
+          >
+            {!isThermalActive
+              ? s.thermalInterlockStandby
+              : tripped
+                ? s.thermalInterlockTrip
+                : s.thermalInterlockSafe}
           </span>
         </div>
-        {tripped ? (
+        {!isThermalActive ? (
+          <ThermalIcon size={20} color="var(--tx-muted)" />
+        ) : tripped ? (
           <AlertIcon size={20} color="var(--sig-danger)" />
         ) : (
           <CheckIcon size={20} color="var(--sig-ok)" />
