@@ -44,6 +44,15 @@ export function App() {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [demoToken, setDemoToken] = useState<string | null>(() => getStoredDemoToken());
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [stateReceivedAtMs, setStateReceivedAtMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const tick = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(tick);
+  }, []);
 
   const s = t(language);
   const demoUnlocked = Boolean(demoToken);
@@ -68,6 +77,7 @@ export function App() {
     try {
       const next = await fetchDeviceState();
       setState(next);
+      setStateReceivedAtMs(Date.now());
       setLanguage(next.settings.language);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -116,6 +126,7 @@ export function App() {
           const msg = JSON.parse(evt.data) as { type?: string; state?: DeviceStatePayload };
           if (msg.type === "state" && msg.state) {
             setState(msg.state);
+            setStateReceivedAtMs(Date.now());
             setLanguage(msg.state.settings.language);
           }
         } catch {
@@ -242,51 +253,66 @@ export function App() {
     );
   }
 
-  const statusTone = state.offline
+  const elapsedSinceRecv = Math.max(0, Math.floor((nowMs - stateReceivedAtMs) / 1000));
+  const liveLastSeenSec = state.lastSeenSec + elapsedSinceRecv;
+  const timeoutSec = state.offlineTimeoutSec || 12;
+  const liveOffline = state.offline || liveLastSeenSec > timeoutSec;
+  const liveState: DeviceStatePayload = {
+    ...state,
+    lastSeenSec: liveLastSeenSec,
+    offline: liveOffline,
+  };
+
+  const statusTone = liveState.offline
     ? "danger"
-    : state.isDemo
+    : liveState.isDemo
       ? "amber"
-      : state.mode === DryerMode.FAULT
+      : liveState.mode === DryerMode.FAULT
         ? "danger"
-        : state.mode === DryerMode.CLOUD_REST || state.mode === DryerMode.AERATION || state.mode === DryerMode.MANUAL_COOLDOWN
+        : liveState.mode === DryerMode.CLOUD_REST ||
+            liveState.mode === DryerMode.AERATION ||
+            liveState.mode === DryerMode.MANUAL_COOLDOWN
           ? "cool"
           : "ok";
 
-  const statusText = state.offline
-    ? `${s.statusOffline} • ${s.updatedAgo(state.lastSeenSec)}`
-    : state.isDemo
-      ? `${s.statusDemo} • ${s.updatedAgo(state.lastSeenSec)}`
-      : `${s.statusLive} • ${s.updatedAgo(state.lastSeenSec)}`;
+  const statusText = liveState.offline
+    ? s.offlineNoHeartbeat(s.updatedAgo(liveState.lastSeenSec))
+    : liveState.isDemo
+      ? `${s.statusDemo} • ${s.updatedAgo(liveState.lastSeenSec)}`
+      : `${s.statusLive} • ${s.updatedAgo(liveState.lastSeenSec)}`;
+
+  const topbarTitle = liveState.offline ? s.statusHmiOff : liveState.unitName;
 
   return (
     <div className="app-shell">
       <TopAppBar
-        unitName={state.unitName}
+        unitName={topbarTitle}
         statusText={statusText}
         statusTone={statusTone}
-        unreadCount={state.unreadAlertCount}
+        unreadCount={liveState.unreadAlertCount}
         onOpenAlerts={() => setAlertsOpen(true)}
       />
 
       {activeTab === "live" && (
         <LiveScreen
-          state={state}
+          state={liveState}
           language={language}
           demoUnlocked={demoUnlocked}
           onCommand={handleCommand}
           onDemoScenario={handleDemoScenario}
+          onRetryConnection={refreshState}
           onOpenThermal={() => handleSelectTab("thermal")}
           onOpenHistory={() => handleSelectTab("history")}
         />
       )}
 
-      {activeTab === "thermal" && <ThermalScreen state={state} language={language} />}
+      {activeTab === "thermal" && <ThermalScreen state={liveState} language={language} />}
 
       {activeTab === "history" && <HistoryScreen language={language} />}
 
       {activeTab === "settings" && (
         <SettingsScreen
-          state={state}
+          state={liveState}
           language={language}
           demoUnlocked={demoUnlocked}
           installPrompt={installPrompt}

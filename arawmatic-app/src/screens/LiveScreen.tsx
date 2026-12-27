@@ -2,10 +2,13 @@ import { useState } from "react";
 import {
   CommandType,
   DryerMode,
+  FaultBit,
   HOTSPOT_LIMIT_C,
   decodeFaultFlags,
   formatDuration,
+  formatMmSs,
   getAcidityStatus,
+  splitDaysHoursMins,
   type AppLanguage,
   type DemoScenario,
   type DeviceStatePayload,
@@ -16,10 +19,10 @@ import {
   AlertIcon,
   CheckIcon,
   CloudIcon,
+  LockIcon,
   PowerIcon,
   StandbyDotIcon,
   SunIcon,
-  WifiOffIcon,
   WindIcon,
 } from "../components/BareIcons";
 import { HoldToStopButton } from "../components/HoldToStopButton";
@@ -33,6 +36,7 @@ interface LiveScreenProps {
   demoUnlocked: boolean;
   onCommand: (cmdType: (typeof CommandType)[keyof typeof CommandType]) => Promise<void>;
   onDemoScenario: (scenario: DemoScenario) => Promise<void>;
+  onRetryConnection: () => Promise<void>;
   onOpenThermal: () => void;
   onOpenHistory: () => void;
 }
@@ -56,11 +60,13 @@ export function LiveScreen({
   demoUnlocked,
   onCommand,
   onDemoScenario,
+  onRetryConnection,
   onOpenThermal,
   onOpenHistory,
 }: LiveScreenProps) {
   const s = t(language);
   const [busy, setBusy] = useState(false);
+  const [checkingConn, setCheckingConn] = useState(false);
   const [stopModalOpen, setStopModalOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -159,16 +165,25 @@ export function LiveScreen({
   };
 
   const hdr = renderPhaseHeader();
-  const isActiveCycle =
-    state.mode === DryerMode.SUN_BAKING ||
-    state.mode === DryerMode.CLOUD_REST ||
-    state.mode === DryerMode.AERATION;
+  const isBakeOrRest =
+    state.mode === DryerMode.SUN_BAKING || state.mode === DryerMode.CLOUD_REST;
+  const isAeration = state.mode === DryerMode.AERATION;
+  const isActiveCycle = isBakeOrRest || isAeration;
 
   const moistureProgress = Math.max(0.05, Math.min(1, (65 - state.moisturePct) / (65 - 7)));
   const tempProgress = Math.max(0.05, Math.min(1, (state.tempC - 20) / (42 - 20)));
   const rhProgress = Math.max(0.05, Math.min(1, state.humidityRh / 100));
   const acidityProgress =
     acidityKey === "optimal" ? 0.92 : acidityKey === "normal" ? 0.62 : acidityKey === "high" ? 0.32 : 0.45;
+
+  const elapsedParts = splitDaysHoursMins(state.elapsedSec);
+  const remainingParts = splitDaysHoursMins(state.remainingSec);
+  const preflightDoneCount = Math.min(
+    5,
+    Math.max(0, state.preflightMask === 31 ? 5 : state.elapsedSec)
+  );
+  const aerationRemSec = Math.min(1800, Math.max(0, state.remainingSec));
+  const cooldownRemSec = Math.min(300, Math.max(0, state.remainingSec));
 
   const faultKeys = decodeFaultFlags(state.faultFlags);
 
@@ -215,20 +230,104 @@ export function LiveScreen({
         </div>
       )}
 
-      {/* M09 Offline Banner */}
-      {state.offline && (
-        <div className="banner banner--danger" role="alert">
-          <WifiOffIcon size={20} color="var(--sig-danger)" />
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span className="banner-title">{s.offlineTitle}</span>
-            <span className="banner-sub" style={{ color: "#f6d5d2" }}>
-              {s.offlineBody(state.lastSeenSec)}
-            </span>
-          </div>
-        </div>
-      )}
+      {/* M09b HMI Powered Off (Device Offline) — exact match to Figma P2 / M09b */}
+      {state.offline ? (
+        <>
+          <section className="panel-tight" role="alert">
+            <div className="panel-body">
+              <div className="phase-header">
+                <PowerIcon size={22} color="var(--sig-danger)" />
+                <div className="phase-header-text">
+                  <h1 className="phase-title" style={{ color: "var(--sig-danger)", fontSize: 17 }}>
+                    {s.offlineHmiTitle}
+                  </h1>
+                </div>
+              </div>
 
-      {notice && !state.offline && (
+              <p className="phase-sub">{s.offlineHmiSub}</p>
+
+              <div className="card" style={{ gap: 10 }}>
+                <span className="label-caps">
+                  {s.offlineLastKnown(s.updatedAgo(state.lastSeenSec))}
+                </span>
+                <div className="kv-list">
+                  <div className="kv-row">
+                    <span className="kv-key">{s.offlineConnLabel}</span>
+                    <span className="kv-val" style={{ color: "var(--sig-danger)" }}>
+                      {s.offlineConnValue}
+                    </span>
+                  </div>
+                  <div className="kv-row">
+                    <span className="kv-key">{s.offlineLastModeLabel}</span>
+                    <span className="kv-val">{hdr.title}</span>
+                  </div>
+                  <div className="kv-row">
+                    <span className="kv-key">{s.metricTemp}</span>
+                    <span className="kv-val">{state.tempC.toFixed(1)}°C</span>
+                  </div>
+                  <div className="kv-row">
+                    <span className="kv-key">{s.metricHumidity}</span>
+                    <span className="kv-val">{state.humidityRh.toFixed(0)}%</span>
+                  </div>
+                  <div className="kv-row">
+                    <span className="kv-key">{s.metricMoisture}</span>
+                    <span className="kv-val">
+                      {state.mode === DryerMode.IDLE ? "-- %" : `${state.moisturePct.toFixed(1)}%`}
+                    </span>
+                  </div>
+                  <div className="kv-row">
+                    <span className="kv-key">{s.metricTrayMax}</span>
+                    <span className="kv-val">{state.thermalMaxC.toFixed(1)}°C</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="hairline" />
+            <div className="actuator-strip" aria-label="Actuator states offline">
+              {[s.actUv, s.actHeater, s.actFan].map((label) => (
+                <div key={label} className="actuator-item actuator-item--dim">
+                  <span className="actuator-dot" aria-hidden="true" />
+                  <span>{label}: --</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel" style={{ gap: 10 }}>
+            <div className="offline-lock-row">
+              <LockIcon size={16} color="var(--tx-secondary)" />
+              <span>{s.offlineLockedTitle}</span>
+            </div>
+            <ActionButton
+              variant="secondary"
+              compact
+              disabled
+              title={s.offlineControlsBtn}
+            />
+          </section>
+
+          <ActionButton
+            variant="secondary"
+            title={checkingConn ? s.offlineCheckingBtn : s.offlineRetryBtn}
+            disabled={checkingConn}
+            onClick={async () => {
+              setCheckingConn(true);
+              try {
+                await onRetryConnection();
+              } finally {
+                setCheckingConn(false);
+              }
+            }}
+          />
+
+          <p className="small-dim" style={{ textAlign: "center" }}>
+            {s.offlineAutoListen}
+          </p>
+        </>
+      ) : (
+        <>
+      {notice && (
         <div className="banner banner--info" role="status">
           <span className="banner-sub" style={{ color: "var(--tx-primary)" }}>
             {notice}
@@ -278,98 +377,155 @@ export function LiveScreen({
             </div>
           )}
 
-          {/* Pre-Flight 5s sensor checklist */}
+          {/* Pre-Flight 5s sensor checklist synced step-by-step with HMI */}
           {state.mode === DryerMode.PREFLIGHT && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {[
-                { bit: 1, label: "Temp & Humidity (SHT45)" },
-                { bit: 2, label: "Air & Acidity (BME680)" },
-                { bit: 4, label: "Thermal Camera (MLX90640)" },
-                { bit: 8, label: "Heater / UV / Fan Interlock" },
-              ].map((item) => {
-                const ok = (state.preflightMask & item.bit) !== 0;
-                return (
-                  <div key={item.bit} className="check-row">
-                    <div className="check-left">
-                      {ok ? (
-                        <CheckIcon size={18} color="var(--sig-ok)" />
-                      ) : (
-                        <AlertIcon size={18} color="var(--sig-danger)" />
-                      )}
-                      <span>{item.label}</span>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div className="progress-track">
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${Math.min(100, preflightDoneCount * 20)}%`,
+                      backgroundColor: preflightDoneCount >= 5 ? "var(--sig-ok)" : "var(--sig-amber)",
+                    }}
+                  />
+                </div>
+                <span className="small-dim" style={{ fontVariantNumeric: "tabular-nums" }}>
+                  {s.preflightProgress(preflightDoneCount)}
+                </span>
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {s.preflightItems.map((label, idx) => {
+                  const passed = (state.preflightMask & (1 << idx)) !== 0;
+                  const checking = !passed && idx === preflightDoneCount;
+                  const statusLabel = passed
+                    ? s.preflightOk
+                    : checking
+                      ? s.preflightChecking
+                      : s.preflightWaiting;
+                  const statusColor = passed
+                    ? "var(--sig-ok)"
+                    : checking
+                      ? "var(--sig-amber)"
+                      : "var(--tx-muted)";
+                  return (
+                    <div key={label} className="check-row">
+                      <div className="check-left">
+                        <span
+                          className="check-dot"
+                          style={{
+                            backgroundColor: passed
+                              ? "var(--sig-ok)"
+                              : checking
+                                ? "var(--sig-amber)"
+                                : "#3B4352",
+                          }}
+                          aria-hidden="true"
+                        />
+                        <span>{label}</span>
+                      </div>
+                      <span className="check-status" style={{ color: statusColor }}>
+                        {statusLabel}
+                      </span>
                     </div>
-                    <span style={{ color: ok ? "var(--sig-ok)" : "var(--sig-danger)", fontSize: 12 }}>
-                      {ok ? "OK" : "CHECK"}
-                    </span>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+
+              <p className="small-dim" style={{ textAlign: "center" }}>
+                {s.preflightNote}
+              </p>
             </div>
           )}
 
-          {/* M03 / M04 / Aeration Active Cycle — Circular Donut Gauges */}
-          {isActiveCycle && (
+          {/* M03 / M04 Active Sun-Baking & Cloud Rest — Figma 2×2 Circular Donut Gauges */}
+          {isBakeOrRest && (
+            <div className="metric-grid-2">
+              <MetricCard
+                variant="donut"
+                label={s.metricHumidity}
+                value={`${state.humidityRh.toFixed(0)}%`}
+                progress={rhProgress}
+                ringColor="var(--sig-cool)"
+              />
+              <MetricCard
+                variant="donut"
+                label={s.metricTemp}
+                value={`${state.tempC.toFixed(1)}°C`}
+                caption={s.metricLimit}
+                progress={tempProgress}
+                ringColor={isHotspot ? "var(--sig-danger)" : "var(--sig-amber)"}
+              />
+              <MetricCard
+                variant="donut"
+                label={s.metricAcidity}
+                value={acidityText}
+                progress={acidityProgress}
+                ringColor={
+                  acidityKey === "optimal"
+                    ? "var(--sig-ok)"
+                    : acidityKey === "high"
+                      ? "var(--sig-danger)"
+                      : state.mode === DryerMode.CLOUD_REST
+                        ? "var(--sig-cool)"
+                        : "var(--gauge-silver)"
+                }
+              />
+              <MetricCard
+                variant="donut"
+                label={s.metricMoisture}
+                value={`${state.moisturePct.toFixed(1)}%`}
+                caption={s.metricTarget}
+                progress={moistureProgress}
+                ringColor="var(--gauge-silver)"
+              />
+            </div>
+          )}
+
+          {/* Aeration / Final Cooling Stage — synced MM:SS timer */}
+          {isAeration && (
             <>
+              <div className="cooldown-hero">
+                <span className="cooldown-timer">{formatMmSs(aerationRemSec)}</span>
+                <span className="label-caps">{s.metricCoolingSub}</span>
+              </div>
+              <div className="progress-track">
+                <div
+                  className="progress-fill"
+                  style={{
+                    width: `${Math.min(100, Math.max(2, ((1800 - aerationRemSec) / 1800) * 100))}%`,
+                    backgroundColor: "var(--sig-cool)",
+                  }}
+                />
+              </div>
               <div className="metric-grid-2">
                 <MetricCard
-                  variant="donut"
+                  variant="value"
+                  compact
+                  label={s.metricTemp}
+                  value={`${state.tempC.toFixed(1)}°C`}
+                />
+                <MetricCard
+                  variant="value"
+                  compact
+                  label={s.metricHumidity}
+                  value={`${state.humidityRh.toFixed(0)}%`}
+                />
+                <MetricCard
+                  variant="value"
+                  compact
                   label={s.metricMoisture}
                   value={`${state.moisturePct.toFixed(1)}%`}
                   caption={s.metricTarget}
-                  progress={moistureProgress}
-                  ringColor="var(--gauge-silver)"
+                  valueColor="var(--sig-ok)"
                 />
                 <MetricCard
-                  variant="donut"
-                  label={s.metricTemp}
-                  value={`${state.tempC.toFixed(1)}°C`}
-                  caption={s.metricLimit}
-                  progress={tempProgress}
-                  ringColor={isHotspot ? "var(--sig-danger)" : "var(--sig-amber)"}
+                  variant="value"
+                  compact
+                  label={s.metricElapsed}
+                  value={formatDuration(state.elapsedSec)}
                 />
-                <MetricCard
-                  variant="donut"
-                  label={s.metricHumidity}
-                  value={`${state.humidityRh.toFixed(0)}%`}
-                  progress={rhProgress}
-                  ringColor="var(--sig-cool)"
-                />
-                <MetricCard
-                  variant="donut"
-                  label={s.metricAcidity}
-                  value={acidityText}
-                  progress={acidityProgress}
-                  ringColor={
-                    acidityKey === "optimal"
-                      ? "var(--sig-ok)"
-                      : acidityKey === "high"
-                        ? "var(--sig-danger)"
-                        : state.mode === DryerMode.CLOUD_REST
-                          ? "var(--sig-cool)"
-                          : "var(--gauge-silver)"
-                  }
-                />
-              </div>
-
-              <div className="metric-grid-3">
-                <div className="card" style={{ padding: 10 }}>
-                  <span className="label-caps">{s.metricElapsed}</span>
-                  <span className="metric-card-value metric-card-value--sm">
-                    {formatDuration(state.elapsedSec)}
-                  </span>
-                </div>
-                <div className="card" style={{ padding: 10 }}>
-                  <span className="label-caps">{s.metricRemaining}</span>
-                  <span className="metric-card-value metric-card-value--sm">
-                    {formatDuration(state.remainingSec)}
-                  </span>
-                </div>
-                <div className="card" style={{ padding: 10 }}>
-                  <span className="label-caps">{s.metricCloudRests}</span>
-                  <span className="metric-card-value metric-card-value--sm">
-                    {state.restingCycles}
-                  </span>
-                </div>
               </div>
             </>
           )}
@@ -399,58 +555,86 @@ export function LiveScreen({
               <MetricCard
                 variant="value"
                 label={s.metricCloudRests}
-                value={String(state.restingCycles)}
+                value={`${state.restingCycles}x`}
                 compact
               />
             </div>
           )}
 
-          {/* M12b MANUAL COOLDOWN */}
+          {/* M12b MANUAL COOLDOWN — Big MM:SS countdown synced with HMI */}
           {state.mode === DryerMode.MANUAL_COOLDOWN && (
             <>
+              <div className="cooldown-hero">
+                <span className="cooldown-timer">{formatMmSs(cooldownRemSec)}</span>
+                <span className="label-caps">{s.metricCooldownSub}</span>
+              </div>
+              <div className="progress-track">
+                <div
+                  className="progress-fill"
+                  style={{
+                    width: `${Math.min(100, Math.max(4, ((300 - cooldownRemSec) / 300) * 100))}%`,
+                    backgroundColor: "var(--sig-cool)",
+                  }}
+                />
+              </div>
               <div className="metric-grid-2">
                 <MetricCard
                   variant="value"
+                  compact
                   label={s.metricTemp}
                   value={`${state.tempC.toFixed(1)}°C`}
                   caption={s.metricLimit}
                 />
                 <MetricCard
                   variant="value"
-                  label={s.metricTrayMax}
-                  value={`${state.thermalMaxC.toFixed(1)}°C`}
-                  valueColor="var(--sig-cool)"
+                  compact
+                  label={s.metricHeaters}
+                  value={s.metricStopped}
+                  caption={s.metricSafeLockout}
+                  valueColor="var(--sig-danger)"
                 />
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-                  <span className="small-dim">{s.metricRemaining}</span>
-                  <span style={{ fontWeight: 700 }}>{formatDuration(state.remainingSec)}</span>
-                </div>
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width: `${Math.min(100, Math.max(10, (state.elapsedSec / Math.max(1, state.elapsedSec + state.remainingSec)) * 100))}%`,
-                      backgroundColor: "var(--sig-cool)",
-                    }}
-                  />
-                </div>
               </div>
             </>
           )}
 
-          {/* M11 FAULT */}
+          {/* M11 FAULT — 5-row system diagnostic matching HMI p2_08_fault */}
           {state.mode === DryerMode.FAULT && (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {(faultKeys.length > 0 ? faultKeys : (["mlx90640"] as const)).map((key) => (
-                <div key={key} className="check-row">
+              {[
+                { label: s.preflightItems[0], failed: (state.faultFlags & FaultBit.UART_LINK) !== 0 },
+                { label: s.preflightItems[1], failed: (state.faultFlags & FaultBit.SHT45) !== 0 },
+                { label: s.preflightItems[2], failed: (state.faultFlags & FaultBit.BME680) !== 0 },
+                { label: s.preflightItems[3], failed: (state.faultFlags & FaultBit.MLX90640) !== 0 },
+              ].map((row) => (
+                <div key={row.label} className="check-row">
                   <div className="check-left">
-                    <AlertIcon size={18} color="var(--sig-danger)" />
-                    <span>{s.faults[key]}</span>
+                    {row.failed ? (
+                      <AlertIcon size={16} color="var(--sig-danger)" />
+                    ) : (
+                      <CheckIcon size={16} color="var(--sig-ok)" />
+                    )}
+                    <span>{row.label}</span>
                   </div>
+                  <span
+                    className="check-status"
+                    style={{ color: row.failed ? "var(--sig-danger)" : "var(--sig-ok)" }}
+                  >
+                    {row.failed ? s.preflightFailed : s.preflightOk}
+                  </span>
                 </div>
               ))}
+              <div className="check-row">
+                <div className="check-left">
+                  <AlertIcon size={16} color="var(--sig-amber)" />
+                  <span>{s.preflightItems[4]}</span>
+                </div>
+                <span className="check-status" style={{ color: "var(--sig-amber)" }}>
+                  {s.preflightLockedOff}
+                </span>
+              </div>
+              {faultKeys.length === 0 && (
+                <span className="small-dim">{s.faults.mlx90640}</span>
+              )}
             </div>
           )}
 
@@ -486,8 +670,52 @@ export function LiveScreen({
         />
       </section>
 
+      {/* Figma M03 2-column DRYING TIME / EST. TIME LEFT cards + Thermal Bed strip */}
+      {isBakeOrRest && (
+        <>
+          <div className="metric-grid-2">
+            <div className="time-card">
+              <span className="label-caps">{s.metricElapsed}</span>
+              <span className="time-card-value">{elapsedParts.daysLabel}</span>
+              <span className="time-card-sub">{s.metricSoFar(elapsedParts.hmText)}</span>
+            </div>
+            <div className="time-card">
+              <span className="label-caps">{s.metricRemaining}</span>
+              <span className="time-card-value">{remainingParts.daysLabel}</span>
+              <span className="time-card-sub">{s.metricLeft(remainingParts.hmText)}</span>
+            </div>
+          </div>
+
+          <button type="button" className="thermal-strip" onClick={onOpenThermal}>
+            <span className="thermal-strip-text">
+              {s.thermalStripLabel(state.thermalMinC, state.thermalMaxC, !isHotspot)}
+            </span>
+            <span className="thermal-strip-action">{s.thermalStripView}</span>
+          </button>
+        </>
+      )}
+
+      {isAeration && (
+        <button type="button" className="thermal-strip" onClick={onOpenThermal}>
+          <span className="thermal-strip-text">
+            {s.thermalStripLabel(state.thermalMinC, state.thermalMaxC, !isHotspot)}
+          </span>
+          <span className="thermal-strip-action">{s.thermalStripView}</span>
+        </button>
+      )}
+
       {/* Primary Action Stack per mode — NO PIN on Start or Stop! */}
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {state.mode === DryerMode.PREFLIGHT && (
+          <ActionButton
+            variant="secondary"
+            compact
+            title={s.preflightCancel}
+            disabled={controlsLocked}
+            onClick={() => execCommand(CommandType.DISCARD_BATCH)}
+          />
+        )}
+
         {state.mode === DryerMode.IDLE && (
           <>
             <ActionButton
@@ -507,23 +735,15 @@ export function LiveScreen({
         )}
 
         {isActiveCycle && (
-          <>
-            <HoldToStopButton
-              idleTitle={s.holdStopBtn}
-              idleSubtitle={s.holdStopSub}
-              holdingLabel={s.holdingCount}
-              stoppingLabel={s.holdingStopping}
-              holdingSubtitle={s.holdPromptSub}
-              disabled={controlsLocked}
-              onComplete={() => setStopModalOpen(true)}
-            />
-            <ActionButton
-              variant="secondary"
-              compact
-              title={s.openThermalBtn}
-              onClick={onOpenThermal}
-            />
-          </>
+          <HoldToStopButton
+            idleTitle={s.holdStopBtn}
+            idleSubtitle={s.holdStopSub}
+            holdingLabel={s.holdingCount}
+            stoppingLabel={s.holdingStopping}
+            holdingSubtitle={s.holdPromptSub}
+            disabled={controlsLocked}
+            onComplete={() => setStopModalOpen(true)}
+          />
         )}
 
         {state.mode === DryerMode.COMPLETE && (
@@ -545,13 +765,22 @@ export function LiveScreen({
         )}
 
         {state.mode === DryerMode.FAULT && (
-          <ActionButton
-            variant="amber"
-            title={s.retryCheckBtn}
-            subtitle={s.retryCheckSub}
-            disabled={controlsLocked}
-            onClick={() => execCommand(CommandType.RETRY_CHECK)}
-          />
+          <>
+            <ActionButton
+              variant="amber"
+              title={s.retryCheckBtn}
+              subtitle={s.retryCheckSub}
+              disabled={controlsLocked}
+              onClick={() => execCommand(CommandType.RETRY_CHECK)}
+            />
+            <ActionButton
+              variant="secondary"
+              compact
+              title={s.doneBtn}
+              disabled={controlsLocked}
+              onClick={() => execCommand(CommandType.DISCARD_BATCH)}
+            />
+          </>
         )}
 
         {state.mode === DryerMode.RECOVERY && (
@@ -575,12 +804,20 @@ export function LiveScreen({
         )}
 
         {state.mode === DryerMode.MANUAL_COOLDOWN && (
-          <ActionButton
-            variant="secondary"
-            compact
-            title={s.openThermalBtn}
-            onClick={onOpenThermal}
-          />
+          <>
+            <ActionButton
+              variant="amber"
+              title={s.doneBtn}
+              disabled={controlsLocked}
+              onClick={() => execCommand(CommandType.DISCARD_BATCH)}
+            />
+            <ActionButton
+              variant="secondary"
+              compact
+              title={s.openThermalBtn}
+              onClick={onOpenThermal}
+            />
+          </>
         )}
       </div>
 
@@ -600,6 +837,8 @@ export function LiveScreen({
           await execCommand(CommandType.STOP_BATCH);
         }}
       />
+        </>
+      )}
     </main>
   );
 }

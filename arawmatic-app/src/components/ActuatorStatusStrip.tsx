@@ -29,7 +29,7 @@ export function ActuatorStatusStrip({ actuatorBits, labels }: ActuatorStatusStri
             aria-hidden="true"
           />
           <span>
-            {item.label} {item.on ? labels.on : labels.off}
+            {item.label}: {item.on ? labels.on : labels.off}
           </span>
         </div>
       ))}

@@ -9,6 +9,7 @@ export const STRINGS = {
     navSettings: "Settings",
     statusLive: "Live",
     statusOffline: "Offline",
+    statusHmiOff: "HMI Offline • Unit Off",
     statusDemo: "Demo Mode",
     updatedAgo: (sec: number) =>
       sec < 5 ? "Just now" : sec < 60 ? `${sec}s ago` : `${Math.floor(sec / 60)}m ago`,
@@ -97,8 +98,34 @@ export const STRINGS = {
     metricAcidity: "Bean Acidity",
     metricTarget: "Target 7.0%",
     metricLimit: "Limit 40.0°C",
-    metricElapsed: "Elapsed",
-    metricRemaining: "Est. Left",
+    metricElapsed: "Drying Time",
+    metricRemaining: "Est. Time Left",
+    metricSoFar: (hm: string) => `${hm} so far`,
+    metricLeft: (hm: string) => `${hm} left`,
+    metricCoolingSub: "Left of 30:00 cooling time",
+    metricCooldownSub: "Safety cooldown (5:00 total)",
+    metricHeaters: "Heaters",
+    metricStopped: "STOPPED",
+    metricSafeLockout: "Safe lockout",
+    thermalStripLabel: (minC: number, maxC: number, safe: boolean) =>
+      `Thermal Bed: ${minC.toFixed(1)}° – ${maxC.toFixed(1)}°C (${safe ? "Safe" : "Hotspot"})`,
+    thermalStripView: "View",
+    preflightProgress: (done: number) =>
+      `${done} of 5 checked  •  00:0${done} / 00:05`,
+    preflightNote: "Drying starts automatically once all checks pass.",
+    preflightCancel: "CANCEL",
+    preflightChecking: "CHECKING...",
+    preflightWaiting: "WAITING",
+    preflightOk: "OK",
+    preflightFailed: "FAILED",
+    preflightLockedOff: "LOCKED OFF",
+    preflightItems: [
+      "1. Control Board Connection",
+      "2. Humidity & Temp Sensor",
+      "3. Acidity / Aroma Sensor",
+      "4. Thermal Heat Camera",
+      "5. Heaters & Fan Safety",
+    ],
     metricCloudRests: "Cloud Rests",
     metricTrayMax: "Hottest Spot",
     metricStandby: "Standby",
@@ -140,10 +167,24 @@ export const STRINGS = {
     stopModalConfirm: "YES, STOP",
     stopModalConfirmSub: "Cool Down Safely",
 
-    // Offline Banner (M09)
+    // Offline / HMI Powered Off (M09b)
     offlineTitle: "Dryer Offline — Controls Locked",
     offlineBody: (sec: number) =>
       `Last update ${sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m`} ago. Drying continues locally on the unit if power is on.`,
+    offlineHmiTitle: '7" HMI Powered Off',
+    offlineHmiSub:
+      'The 7" Arawmatic display stopped sending heartbeats. Check unit power or farm Wi-Fi. Auto-reconnects when powered back on.',
+    offlineNoHeartbeat: (ago: string) => `No heartbeat • Last seen ${ago}`,
+    offlineLastKnown: (ago: string) => `LAST KNOWN STATE (${ago})`,
+    offlineConnLabel: "HMI Connection",
+    offlineConnValue: "Offline (No Power)",
+    offlineLastModeLabel: "Last Mode",
+    offlineLockedTitle: "Remote controls locked (HMI Off)",
+    offlineControlsBtn: "CONTROLS UNAVAILABLE (UNIT OFF)",
+    offlineRetryBtn: "CHECK CONNECTION",
+    offlineCheckingBtn: "CHECKING...",
+    offlineAutoListen: "Listening for HMI heartbeat automatically...",
+    thermalOfflineBanner: (ago: string) => `HMI offline — cached frame from ${ago}`,
 
     // Thermal Screen (M06)
     thermalTitle: "Thermal Map",
@@ -204,7 +245,13 @@ export const STRINGS = {
     // Service / Defense Demo Mode
     demoCardTitle: "Service / Defense Demo Mode",
     demoCardSubLocked: "PIN locked — test every screen state without waiting hours.",
-    demoCardSubActive: "Active — simulated states update live database and alerts.",
+    demoCardSubActive: "Active — synced live across the 7\" HMI, database & alerts.",
+    demoExplainItems: [
+      "Speeds up drying clock (1s = 30m) and auto-runs hotspot Cloud Rest.",
+      "Syncs the 5-step safety check and every screen jump with the 7\" HMI.",
+      "Triggers real hotspot, fault, and completion alerts to this phone.",
+      "Tap the top status label on the 7\" HMI to tour screens hands-free.",
+    ],
     demoUnlockBtn: "UNLOCK DEMO MODE",
     demoExitBtn: "EXIT DEMO MODE",
     demoPinModalTitle: "Enter Demo Mode PIN",
@@ -229,6 +276,7 @@ export const STRINGS = {
     navSettings: "Settings",
     statusLive: "Live",
     statusOffline: "Offline",
+    statusHmiOff: "HMI Offline • Nakapatay",
     statusDemo: "Demo Mode",
     updatedAgo: (sec: number) =>
       sec < 5 ? "Ngayon lang" : sec < 60 ? `${sec}s nakalipas` : `${Math.floor(sec / 60)}m nakalipas`,
@@ -317,8 +365,34 @@ export const STRINGS = {
     metricAcidity: "Asim ng Beans",
     metricTarget: "Target 7.0%",
     metricLimit: "Limit 40.0°C",
-    metricElapsed: "Lumipas",
-    metricRemaining: "Natitira (est.)",
+    metricElapsed: "Tagal ng Drying",
+    metricRemaining: "Natitirang Oras",
+    metricSoFar: (hm: string) => `${hm} na`,
+    metricLeft: (hm: string) => `${hm} pa`,
+    metricCoolingSub: "Natitira sa 30:00 na cooling",
+    metricCooldownSub: "Safety cooldown (5:00 kabuuan)",
+    metricHeaters: "Heaters",
+    metricStopped: "HINTO",
+    metricSafeLockout: "Ligtas na naka-lock",
+    thermalStripLabel: (minC: number, maxC: number, safe: boolean) =>
+      `Thermal Bed: ${minC.toFixed(1)}° – ${maxC.toFixed(1)}°C (${safe ? "Ligtas" : "Hotspot"})`,
+    thermalStripView: "Tingnan",
+    preflightProgress: (done: number) =>
+      `${done} sa 5 na-check  •  00:0${done} / 00:05`,
+    preflightNote: "Awtomatikong magsisimula kapag pumasa lahat ng check.",
+    preflightCancel: "KANSELAHIN",
+    preflightChecking: "SINESURI...",
+    preflightWaiting: "NAGHIHINTAY",
+    preflightOk: "OK",
+    preflightFailed: "FAILED",
+    preflightLockedOff: "LOCKED OFF",
+    preflightItems: [
+      "1. Control Board Connection",
+      "2. Humidity & Temp Sensor",
+      "3. Acidity / Aroma Sensor",
+      "4. Thermal Heat Camera",
+      "5. Heaters & Fan Safety",
+    ],
     metricCloudRests: "Cloud Rests",
     metricTrayMax: "Pinakamainit",
     metricStandby: "Standby",
@@ -360,10 +434,24 @@ export const STRINGS = {
     stopModalConfirm: "OO, I-STOP",
     stopModalConfirmSub: "Palamigin nang Ligtas",
 
-    // Offline Banner (M09)
+    // Offline / HMI Powered Off (M09b)
     offlineTitle: "Offline ang Dryer — Naka-lock ang Controls",
     offlineBody: (sec: number) =>
       `Huling update ${sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m`} ang nakalipas. Tuloy pa rin ang pagtuyo sa dryer kung may kuryente.`,
+    offlineHmiTitle: 'Nakapatay ang 7" HMI',
+    offlineHmiSub:
+      'Tumigil ang heartbeat ng 7" Arawmatic screen. I-check ang kuryente o Wi-Fi. Kusa itong kokonekta kapag binuksan muli.',
+    offlineNoHeartbeat: (ago: string) => `Walang heartbeat • ${ago}`,
+    offlineLastKnown: (ago: string) => `HULING READING (${ago})`,
+    offlineConnLabel: "Koneksyon ng HMI",
+    offlineConnValue: "Offline (Walang Power)",
+    offlineLastModeLabel: "Huling Mode",
+    offlineLockedTitle: "Naka-lock ang controls (HMI Off)",
+    offlineControlsBtn: "HINDI MAGAGAMIT (NAKAPATAY)",
+    offlineRetryBtn: "I-CHECK ANG KONEKSYON",
+    offlineCheckingBtn: "TINITINGNAN...",
+    offlineAutoListen: "Naghihintay ng heartbeat mula sa HMI...",
+    thermalOfflineBanner: (ago: string) => `Offline ang HMI — huling kuha ${ago}`,
 
     // Thermal Screen (M06)
     thermalTitle: "Thermal Map",
@@ -424,7 +512,13 @@ export const STRINGS = {
     // Service / Defense Demo Mode
     demoCardTitle: "Service / Defense Demo Mode",
     demoCardSubLocked: "May PIN — subukan lahat ng screen state nang hindi naghihintay.",
-    demoCardSubActive: "Aktibo — gumagamit ng live database at alerts.",
+    demoCardSubActive: "Aktibo — naka-sync sa 7\" HMI, database at alerts.",
+    demoExplainItems: [
+      "Pinapabilis ang oras (1s = 30m) at kusang nagpapakita ng Cloud Rest.",
+      "Naka-sync ang 5-step safety check at bawat screen sa 7\" HMI.",
+      "Nagpapadala ng totoong hotspot, fault at completion alerts.",
+      "I-tap ang status label sa itaas ng 7\" HMI para ikutin ang screens.",
+    ],
     demoUnlockBtn: "BUKSAN ANG DEMO MODE",
     demoExitBtn: "ISARA ANG DEMO MODE",
     demoPinModalTitle: "Ilagay ang Demo Mode PIN",

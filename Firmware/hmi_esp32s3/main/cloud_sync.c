@@ -30,10 +30,12 @@
 
 static const char *TAG = "cloud_sync";
 
-#define CLOUD_SYNC_INTERVAL_MS   5000U
-#define CLOUD_SYNC_TIMEOUT_MS    8000
-#define CLOUD_RESP_MAX_BYTES     1024
-#define CLOUD_ALERT_QUEUE_MAX    4
+#define CLOUD_SYNC_WS_INTERVAL_MS   1000U
+#define CLOUD_SYNC_HTTP_INTERVAL_MS 3000U
+#define CLOUD_SYNC_TIMEOUT_MS       8000
+#define CLOUD_RESP_MAX_BYTES        1024
+#define CLOUD_ALERT_QUEUE_MAX       4
+#define CLOUD_CMD_QUEUE_MAX         4
 
 typedef struct {
     cloud_alert_type_t type;
@@ -49,10 +51,14 @@ static bool                       s_ws_connected = false;
 
 static bool                       s_has_synced = false;
 static int64_t                    s_last_sync_us = 0;
+static bool                       s_offline_sim = false;
 
-static bool                       s_has_pending_cmd = false;
-static arawmatic_cmd_t            s_pending_cmd;
+static arawmatic_cmd_t            s_cmd_queue[CLOUD_CMD_QUEUE_MAX];
+static char                       s_cmd_ids[CLOUD_CMD_QUEUE_MAX][48];
+static uint8_t                    s_cmd_head = 0;
+static uint8_t                    s_cmd_count = 0;
 static char                       s_ack_cmd_id[48] = "";
+static char                       s_last_rx_cmd_id[48] = "";
 
 static queued_alert_t             s_alert_queue[CLOUD_ALERT_QUEUE_MAX];
 static uint8_t                    s_alert_head = 0;
@@ -75,17 +81,45 @@ static void handle_incoming_command_json(cJSON *cmd_obj)
     if (!cJSON_IsString(id_item) || !cJSON_IsNumber(type_item)) {
         return;
     }
+    cJSON *arg0_item = cJSON_GetObjectItem(cmd_obj, "arg0");
+    cJSON *arg1_item = cJSON_GetObjectItem(cmd_obj, "arg1");
+
+    arawmatic_cmd_t cmd;
+    memset(&cmd, 0, sizeof(cmd));
+    cmd.cmd_type = (uint8_t)type_item->valueint;
+    cmd.arg0 = cJSON_IsNumber(arg0_item) ? (uint8_t)arg0_item->valueint : 0U;
+    cmd.arg1 = cJSON_IsNumber(arg1_item) ? (uint16_t)arg1_item->valueint : 0U;
+
+    bool should_ack_ws = false;
+    char ack_id[48] = "";
 
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    if (!s_has_pending_cmd && strcmp(s_ack_cmd_id, id_item->valuestring) != 0) {
-        memset(&s_pending_cmd, 0, sizeof(s_pending_cmd));
-        s_pending_cmd.cmd_type = (uint8_t)type_item->valueint;
-        s_has_pending_cmd = true;
+    if (strcmp(s_last_rx_cmd_id, id_item->valuestring) != 0) {
+        strlcpy(s_last_rx_cmd_id, id_item->valuestring, sizeof(s_last_rx_cmd_id));
+        if (!(cmd.cmd_type == (uint8_t)ARAWMATIC_CMD_DEMO_EVENT && cmd.arg0 == (uint8_t)ARAWMATIC_DEMO_ARG_OFFLINE)) {
+            s_offline_sim = false;
+        }
+        uint8_t idx = (uint8_t)((s_cmd_head + s_cmd_count) % CLOUD_CMD_QUEUE_MAX);
+        if (s_cmd_count == CLOUD_CMD_QUEUE_MAX) {
+            s_cmd_head = (uint8_t)((s_cmd_head + 1U) % CLOUD_CMD_QUEUE_MAX);
+        } else {
+            s_cmd_count++;
+        }
+        s_cmd_queue[idx] = cmd;
+        strlcpy(s_cmd_ids[idx], id_item->valuestring, sizeof(s_cmd_ids[idx]));
         strlcpy(s_ack_cmd_id, id_item->valuestring, sizeof(s_ack_cmd_id));
-        ESP_LOGI(TAG, "Received remote command type=%d id=%s",
-                 (int)s_pending_cmd.cmd_type, id_item->valuestring);
+        strlcpy(ack_id, id_item->valuestring, sizeof(ack_id));
+        should_ack_ws = (s_ws_connected && s_ws != NULL);
+        ESP_LOGI(TAG, "Received remote command type=%d arg0=%d id=%s",
+                 (int)cmd.cmd_type, (int)cmd.arg0, id_item->valuestring);
     }
     xSemaphoreGive(s_lock);
+
+    if (should_ack_ws && esp_websocket_client_is_connected(s_ws)) {
+        char ack_json[96];
+        snprintf(ack_json, sizeof(ack_json), "{\"type\":\"ack\",\"id\":\"%s\"}", ack_id);
+        (void)esp_websocket_client_send_text(s_ws, ack_json, (int)strlen(ack_json), pdMS_TO_TICKS(1000));
+    }
 }
 
 static void handle_ws_text_frame(const char *json)
@@ -286,8 +320,9 @@ static int perform_post_json(const char *path, const char *json_body, char *out_
     return status;
 }
 
-static char *build_telemetry_json(const arawmatic_telemetry_t *tel, const char *ack_id, bool include_ws_type)
+static char *build_telemetry_json(const app_state_t *st, const char *ack_id, bool include_ws_type)
 {
+    const arawmatic_telemetry_t *tel = &st->telemetry;
     cJSON *root = cJSON_CreateObject();
     if (root == NULL) {
         return NULL;
@@ -309,6 +344,8 @@ static char *build_telemetry_json(const arawmatic_telemetry_t *tel, const char *
     cJSON_AddNumberToObject(root, "thermal_min_c", tel->thermal_min_c);
     cJSON_AddNumberToObject(root, "thermal_avg_c", tel->thermal_avg_c);
     cJSON_AddNumberToObject(root, "thermal_max_c", tel->thermal_max_c);
+    cJSON_AddNumberToObject(root, "preflight_mask", (int)st->preflight_mask);
+    cJSON_AddNumberToObject(root, "is_demo", st->settings.demo_mode ? 1 : 0);
     if (ack_id != NULL && ack_id[0] != '\0') {
         cJSON_AddStringToObject(root, "ack_command_id", ack_id);
     }
@@ -375,15 +412,21 @@ static void sync_telemetry_once(void)
 
     char ack_id[48] = "";
     bool ws_ready = false;
+    bool offline_sim = false;
     xSemaphoreTake(s_lock, portMAX_DELAY);
+    offline_sim = s_offline_sim;
     if (s_ack_cmd_id[0] != '\0') {
         strlcpy(ack_id, s_ack_cmd_id, sizeof(ack_id));
     }
     ws_ready = s_ws_connected && s_ws != NULL && esp_websocket_client_is_connected(s_ws);
     xSemaphoreGive(s_lock);
 
+    if (offline_sim) {
+        return;
+    }
+
     if (ws_ready) {
-        char *ws_body = build_telemetry_json(&st.telemetry, ack_id, true);
+        char *ws_body = build_telemetry_json(&st, ack_id, true);
         if (ws_body != NULL) {
             int sent = esp_websocket_client_send_text(s_ws, ws_body, (int)strlen(ws_body), pdMS_TO_TICKS(2000));
             cJSON_free(ws_body);
@@ -402,7 +445,7 @@ static void sync_telemetry_once(void)
     }
 
     /* Automatic HTTPS fallback when WebSocket is disconnected */
-    char *body = build_telemetry_json(&st.telemetry, ack_id, false);
+    char *body = build_telemetry_json(&st, ack_id, false);
     if (body == NULL) {
         return;
     }
@@ -440,7 +483,12 @@ static void cloud_sync_task(void *arg)
 
     for (;;) {
         sync_telemetry_once();
-        (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(CLOUD_SYNC_INTERVAL_MS));
+        bool ws_conn = false;
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        ws_conn = s_ws_connected;
+        xSemaphoreGive(s_lock);
+        uint32_t interval_ms = ws_conn ? CLOUD_SYNC_WS_INTERVAL_MS : CLOUD_SYNC_HTTP_INTERVAL_MS;
+        (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(interval_ms));
     }
 }
 
@@ -509,9 +557,10 @@ esp_err_t cloud_sync_poll_command(arawmatic_cmd_t *out_cmd)
     }
     esp_err_t ret = ESP_ERR_NOT_FOUND;
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    if (s_has_pending_cmd) {
-        *out_cmd = s_pending_cmd;
-        s_has_pending_cmd = false;
+    if (s_cmd_count > 0) {
+        *out_cmd = s_cmd_queue[s_cmd_head];
+        s_cmd_head = (uint8_t)((s_cmd_head + 1U) % CLOUD_CMD_QUEUE_MAX);
+        s_cmd_count--;
         ret = ESP_OK;
     }
     xSemaphoreGive(s_lock);
@@ -542,6 +591,27 @@ void cloud_sync_notify_state_changed(void)
     if (s_task != NULL) {
         xTaskNotifyGive(s_task);
     }
+}
+
+void cloud_sync_set_offline_sim(bool paused)
+{
+    if (s_lock == NULL) {
+        return;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_offline_sim = paused;
+    xSemaphoreGive(s_lock);
+}
+
+bool cloud_sync_is_offline_sim(void)
+{
+    if (s_lock == NULL) {
+        return false;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool paused = s_offline_sim;
+    xSemaphoreGive(s_lock);
+    return paused;
 }
 
 const char *cloud_sync_get_base_url(void)

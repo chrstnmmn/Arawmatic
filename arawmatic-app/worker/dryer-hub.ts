@@ -16,6 +16,8 @@ import {
   insertAlertByType,
   logErr,
   queueCommand,
+  stepStandaloneDemo,
+  touchStandaloneDemoTimestamp,
   type TelemetryIngestBody,
 } from "./service";
 
@@ -23,14 +25,105 @@ export interface WireCommand {
   id: string;
   cmd_type: number;
   cmd_name: string;
+  arg0?: number;
+  arg1?: number;
   created_at: number;
 }
+
+interface DeviceSocketMeta {
+  lastMsgAt?: number;
+}
+
+const STANDALONE_DEMO_KEY = "standaloneDemo";
 
 export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
   constructor(ctx: DurableObjectState, env: WorkerRuntimeEnv) {
     super(ctx, env);
     // Keep idle WebSockets alive with 0 GB-s duration billing during hibernation
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
+  private getOfflineTimeoutSec(): number {
+    return Math.max(5, Number(this.env.OFFLINE_TIMEOUT_SEC || "12"));
+  }
+
+  private async scheduleWatchdog(): Promise<void> {
+    const timeoutMs = (this.getOfflineTimeoutSec() + 1) * 1000;
+    await this.ctx.storage.setAlarm(Date.now() + timeoutMs);
+  }
+
+  async setStandaloneDemo(enabled: boolean): Promise<void> {
+    await this.ctx.storage.put(STANDALONE_DEMO_KEY, enabled);
+    if (enabled && this.ctx.getWebSockets("device").length === 0 && this.ctx.getWebSockets("client").length > 0) {
+      await this.ctx.storage.setAlarm(Date.now() + 1000);
+    }
+  }
+
+  async onHttpTelemetry(): Promise<void> {
+    await this.ctx.storage.put(STANDALONE_DEMO_KEY, false);
+    await this.scheduleWatchdog();
+    await this.broadcastState();
+  }
+
+  async getConnectionCounts(): Promise<{ devices: number; clients: number }> {
+    return {
+      devices: this.ctx.getWebSockets("device").length,
+      clients: this.ctx.getWebSockets("client").length,
+    };
+  }
+
+  async ensureDemoTicker(): Promise<void> {
+    const counts = await this.getConnectionCounts();
+    if (counts.devices === 0 && counts.clients > 0) {
+      await this.ctx.storage.put(STANDALONE_DEMO_KEY, true);
+      await this.ctx.storage.setAlarm(Date.now() + 1000);
+    }
+  }
+
+  async alarm(): Promise<void> {
+    try {
+      const nowMs = Date.now();
+      const timeoutMs = this.getOfflineTimeoutSec() * 1000;
+
+      // Close stale half-open device sockets (e.g., sudden HMI power cut without TCP FIN)
+      for (const ws of this.ctx.getWebSockets("device")) {
+        const meta = (ws.deserializeAttachment() as DeviceSocketMeta | null) ?? null;
+        if (!meta?.lastMsgAt || nowMs - meta.lastMsgAt > timeoutMs) {
+          try {
+            ws.close(1001, "Heartbeat timeout");
+          } catch {
+            // Already closed
+          }
+        }
+      }
+
+      const counts = await this.getConnectionCounts();
+      if (counts.devices > 0) {
+        if (counts.clients > 0) {
+          await this.scheduleWatchdog();
+        }
+        return;
+      }
+
+      const standalone = (await this.ctx.storage.get<boolean>(STANDALONE_DEMO_KEY)) === true;
+      if (standalone && counts.clients > 0) {
+        const { keepRunning } = await stepStandaloneDemo(this.env);
+        if (keepRunning) {
+          await this.broadcastState();
+          await this.ctx.storage.setAlarm(Date.now() + 1000);
+        } else {
+          await touchStandaloneDemoTimestamp(this.env);
+          await this.broadcastState();
+          await this.ctx.storage.setAlarm(Date.now() + 8000);
+        }
+        return;
+      }
+
+      // Real HMI is powered off / disconnected: push offline: true immediately to all open apps
+      await this.broadcastState();
+    } catch (err) {
+      logErr("demo_alarm_error", err);
+    }
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -41,10 +134,23 @@ export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
 
     this.ctx.acceptWebSocket(server, [role]);
 
-    if (role === "client") {
+    if (role === "device") {
+      server.serializeAttachment({ lastMsgAt: Date.now() } satisfies DeviceSocketMeta);
+      await this.ctx.storage.put(STANDALONE_DEMO_KEY, false);
+      await this.scheduleWatchdog();
+    } else {
       try {
-        const state = await buildDeviceStatePayload(this.env);
+        const hasDevice = this.ctx.getWebSockets("device").length > 0;
+        const state = await buildDeviceStatePayload(this.env, hasDevice);
         server.send(JSON.stringify({ type: "state", state }));
+        if (!hasDevice) {
+          const standalone = (await this.ctx.storage.get<boolean>(STANDALONE_DEMO_KEY)) === true;
+          if (standalone && !state.offline) {
+            await this.ctx.storage.setAlarm(Date.now() + 1000);
+          } else if (!state.offline) {
+            await this.scheduleWatchdog();
+          }
+        }
       } catch (err) {
         logErr("ws_initial_state_error", err);
       }
@@ -68,7 +174,8 @@ export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
   }
 
   async broadcastState(state?: DeviceStatePayload): Promise<{ sent: number }> {
-    const nextState = state ?? (await buildDeviceStatePayload(this.env));
+    const hasDevice = this.ctx.getWebSockets("device").length > 0;
+    const nextState = state ?? (await buildDeviceStatePayload(this.env, hasDevice));
     const clients = this.ctx.getWebSockets("client");
     if (clients.length === 0) return { sent: 0 };
 
@@ -104,7 +211,10 @@ export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
 
     try {
       if (isDevice) {
+        ws.serializeAttachment({ lastMsgAt: Date.now() } satisfies DeviceSocketMeta);
         if (msg.type === "telemetry" && typeof msg.mode === "number" && typeof msg.temp_c === "number") {
+          await this.ctx.storage.put(STANDALONE_DEMO_KEY, false);
+          await this.scheduleWatchdog();
           const res = await ingestTelemetry(this.env, msg as unknown as TelemetryIngestBody);
           if (res.command) {
             ws.send(JSON.stringify({ type: "command", command: res.command }));
@@ -125,7 +235,8 @@ export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
       } else if (msg.type === "command" && typeof msg.cmd_type === "number") {
         const cmdType = msg.cmd_type as CommandTypeValue;
         if (cmdType in COMMAND_NAMES && cmdType !== CommandType.DEMO_EVENT) {
-          const queued = await queueCommand(this.env, cmdType);
+          const deviceConnected = this.ctx.getWebSockets("device").length > 0;
+          const queued = await queueCommand(this.env, cmdType, deviceConnected);
           if (!queued.simulated) {
             await this.pushCommand({
               id: queued.id,
@@ -133,6 +244,8 @@ export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
               cmd_name: queued.cmdName,
               created_at: queued.createdAt,
             });
+          } else {
+            await this.ensureDemoTicker();
           }
           await this.broadcastState();
         }
@@ -143,18 +256,26 @@ export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
+    const wasDevice = this.ctx.getTags(ws).includes("device");
     if (code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)) {
       ws.close(code, reason);
     } else {
       ws.close();
     }
+    if (wasDevice && this.ctx.getWebSockets("device").length === 0) {
+      await this.scheduleWatchdog();
+    }
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
+    const wasDevice = this.ctx.getTags(ws).includes("device");
     try {
       ws.close(1011, "Internal error");
     } catch {
       // Already closed
+    }
+    if (wasDevice && this.ctx.getWebSockets("device").length === 0) {
+      await this.scheduleWatchdog();
     }
   }
 }

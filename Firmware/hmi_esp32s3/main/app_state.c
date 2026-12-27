@@ -22,6 +22,8 @@ esp_err_t app_state_init(void)
     s_state.settings.auto_dim_enabled = true;
     s_state.settings.language = APP_LANG_EN;
     s_state.settings.demo_mode = false;
+    s_state.preflight_step = 5U;
+    s_state.preflight_mask = ARAWMATIC_PREFLIGHT_ALL_MASK;
     s_state.wifi_state = APP_WIFI_DISCONNECTED;
     strlcpy(s_state.ip_addr, "--", sizeof(s_state.ip_addr));
     strlcpy(s_state.mac_addr, "--", sizeof(s_state.mac_addr));
@@ -46,6 +48,17 @@ void app_state_set_telemetry(const arawmatic_telemetry_t *telemetry)
     }
     xSemaphoreTake(s_mutex, portMAX_DELAY);
     s_state.telemetry = *telemetry;
+    xSemaphoreGive(s_mutex);
+}
+
+void app_state_set_preflight(uint8_t step, uint8_t mask)
+{
+    if (s_mutex == NULL) {
+        return;
+    }
+    xSemaphoreTake(s_mutex, portMAX_DELAY);
+    s_state.preflight_step = step;
+    s_state.preflight_mask = mask;
     xSemaphoreGive(s_mutex);
 }
 

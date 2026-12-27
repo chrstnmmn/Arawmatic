@@ -24,6 +24,8 @@ esp_err_t   cloud_sync_send_alert(cloud_alert_type_t alert, const char *message)
 esp_err_t   cloud_sync_poll_command(arawmatic_cmd_t *out_cmd);
 void        cloud_sync_get_status(bool *out_synced, uint32_t *out_age_sec);
 void        cloud_sync_notify_state_changed(void);
+void        cloud_sync_set_offline_sim(bool paused);
+bool        cloud_sync_is_offline_sim(void);
 const char *cloud_sync_get_base_url(void);
 const char *cloud_sync_get_pairing_token(void);
 

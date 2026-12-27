@@ -4,6 +4,7 @@ import {
   COMMAND_NAMES,
   CommandType,
   DryerMode,
+  PREFLIGHT_ALL_MASK,
   generateThermalGrid,
   type AlertLogItem,
   type AlertSettings,
@@ -88,6 +89,7 @@ export interface TelemetryIngestBody {
   thermal_max_c?: number;
   thermal_grid?: number[];
   preflight_mask?: number;
+  is_demo?: number | boolean;
   ack_command_id?: string;
 }
 
@@ -282,9 +284,12 @@ export async function insertAlertByType(
   return recordAndFanOutAlert(env, alertContent);
 }
 
-export async function buildDeviceStatePayload(env: WorkerRuntimeEnv): Promise<DeviceStatePayload> {
+export async function buildDeviceStatePayload(
+  env: WorkerRuntimeEnv,
+  deviceConnected = false
+): Promise<DeviceStatePayload> {
   const now = Math.floor(Date.now() / 1000);
-  const offlineTimeout = Number(env.OFFLINE_TIMEOUT_SEC || "90");
+  const offlineTimeout = Number(env.OFFLINE_TIMEOUT_SEC || "12");
 
   const [stateRow, pendingCmdRow, settings, alertRows, unreadRow] = await Promise.all([
     env.DB.prepare("SELECT * FROM device_state WHERE unit_id = ?")
@@ -325,59 +330,10 @@ export async function buildDeviceStatePayload(env: WorkerRuntimeEnv): Promise<De
     thermal_avg_c: 28.9,
     thermal_max_c: 30.4,
     thermal_grid_json: null,
-    preflight_mask: 15,
+    preflight_mask: PREFLIGHT_ALL_MASK,
     is_demo: 0,
     updated_at: now,
   };
-
-  if (current.is_demo === 1 && current.mode === DryerMode.PREFLIGHT && now - current.updated_at >= 5) {
-    const active = buildDemoScenario("sun_baking", current.batch_id);
-    const gridJson = buildScenarioGrid(active);
-    await env.DB.prepare(
-      `UPDATE device_state SET mode = ?, actuator_bits = ?, fault_flags = ?, resting_cycles = ?,
-       elapsed_sec = ?, remaining_sec = ?, temp_c = ?, humidity_rh = ?, gas_res_ohm = ?, moisture_pct = ?,
-       thermal_min_c = ?, thermal_avg_c = ?, thermal_max_c = ?, thermal_grid_json = ?, updated_at = ?
-       WHERE unit_id = ?`
-    )
-      .bind(
-        active.mode,
-        active.actuatorBits,
-        active.faultFlags,
-        active.restingCycles,
-        active.elapsedSec,
-        active.remainingSec,
-        active.tempC,
-        active.humidityRh,
-        active.gasResOhm,
-        active.moisturePct,
-        active.thermalMinC,
-        active.thermalAvgC,
-        active.thermalMaxC,
-        gridJson,
-        now,
-        env.UNIT_ID
-      )
-      .run();
-
-    current = {
-      ...current,
-      mode: active.mode,
-      actuator_bits: active.actuatorBits,
-      fault_flags: active.faultFlags,
-      resting_cycles: active.restingCycles,
-      elapsed_sec: active.elapsedSec,
-      remaining_sec: active.remainingSec,
-      temp_c: active.tempC,
-      humidity_rh: active.humidityRh,
-      gas_res_ohm: active.gasResOhm,
-      moisture_pct: active.moisturePct,
-      thermal_min_c: active.thermalMinC,
-      thermal_avg_c: active.thermalAvgC,
-      thermal_max_c: active.thermalMaxC,
-      thermal_grid_json: gridJson,
-      updated_at: now,
-    };
-  }
 
   let thermalGrid: number[];
   if (current.thermal_grid_json) {
@@ -456,6 +412,8 @@ export async function buildDeviceStatePayload(env: WorkerRuntimeEnv): Promise<De
     preflightMask: current.preflight_mask,
     isDemo: current.is_demo === 1,
     offline,
+    deviceConnected,
+    offlineTimeoutSec: offlineTimeout,
     lastSeenSec,
     updatedAt: current.updated_at,
     pendingCommand,
@@ -482,6 +440,9 @@ export async function ingestTelemetry(env: WorkerRuntimeEnv, body: TelemetryInge
     Array.isArray(body.thermal_grid) && body.thermal_grid.length === 768
       ? JSON.stringify(body.thermal_grid)
       : null;
+  const isDemoInt = body.is_demo === true || body.is_demo === 1 ? 1 : 0;
+  const preflightMask =
+    typeof body.preflight_mask === "number" ? body.preflight_mask & PREFLIGHT_ALL_MASK : PREFLIGHT_ALL_MASK;
 
   await env.DB.prepare(
     `INSERT INTO device_state (
@@ -489,7 +450,7 @@ export async function ingestTelemetry(env: WorkerRuntimeEnv, body: TelemetryInge
       elapsed_sec, remaining_sec, temp_c, humidity_rh, gas_res_ohm, moisture_pct,
       thermal_min_c, thermal_avg_c, thermal_max_c, thermal_grid_json,
       preflight_mask, is_demo, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(unit_id) DO UPDATE SET
       mode = excluded.mode,
       actuator_bits = excluded.actuator_bits,
@@ -505,9 +466,9 @@ export async function ingestTelemetry(env: WorkerRuntimeEnv, body: TelemetryInge
       thermal_min_c = excluded.thermal_min_c,
       thermal_avg_c = excluded.thermal_avg_c,
       thermal_max_c = excluded.thermal_max_c,
-      thermal_grid_json = COALESCE(excluded.thermal_grid_json, device_state.thermal_grid_json),
+      thermal_grid_json = excluded.thermal_grid_json,
       preflight_mask = excluded.preflight_mask,
-      is_demo = 0,
+      is_demo = excluded.is_demo,
       updated_at = excluded.updated_at`
   )
     .bind(
@@ -527,7 +488,8 @@ export async function ingestTelemetry(env: WorkerRuntimeEnv, body: TelemetryInge
       body.thermal_avg_c ?? body.temp_c,
       body.thermal_max_c ?? body.temp_c + 1,
       thermalGridJson,
-      body.preflight_mask ?? 15,
+      preflightMask,
+      isDemoInt,
       now
     )
     .run();
@@ -588,7 +550,165 @@ export async function ingestTelemetry(env: WorkerRuntimeEnv, body: TelemetryInge
   };
 }
 
-export async function queueCommand(env: WorkerRuntimeEnv, cmdType: CommandTypeValue) {
+export async function touchStandaloneDemoTimestamp(env: WorkerRuntimeEnv): Promise<void> {
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare(
+    "UPDATE device_state SET updated_at = ? WHERE unit_id = ? AND is_demo = 1"
+  )
+    .bind(now, env.UNIT_ID)
+    .run();
+}
+
+export async function stepStandaloneDemo(env: WorkerRuntimeEnv): Promise<{ keepRunning: boolean }> {
+  const row = await env.DB.prepare("SELECT * FROM device_state WHERE unit_id = ?")
+    .bind(env.UNIT_ID)
+    .first<DeviceStateRow>();
+  if (!row || row.is_demo !== 1) {
+    return { keepRunning: false };
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const offlineTimeout = Number(env.OFFLINE_TIMEOUT_SEC || "12");
+  // Keep simulated offline state stale without ticking
+  if (now - row.updated_at > offlineTimeout) {
+    return { keepRunning: false };
+  }
+
+  if (row.mode === DryerMode.PREFLIGHT) {
+    const nextStep = Math.min(6, (row.elapsed_sec ?? 0) + 1);
+    if (nextStep <= 5) {
+      const mask = nextStep >= 5 ? PREFLIGHT_ALL_MASK : (1 << nextStep) - 1;
+      await env.DB.prepare(
+        "UPDATE device_state SET elapsed_sec = ?, remaining_sec = ?, preflight_mask = ?, updated_at = ? WHERE unit_id = ?"
+      )
+        .bind(nextStep, Math.max(0, 5 - nextStep), mask, now, env.UNIT_ID)
+        .run();
+      return { keepRunning: true };
+    }
+    const active = buildDemoScenario("sun_baking", row.batch_id);
+    await env.DB.prepare(
+      `UPDATE device_state SET mode = ?, actuator_bits = ?, fault_flags = ?, resting_cycles = ?,
+       elapsed_sec = ?, remaining_sec = ?, temp_c = ?, humidity_rh = ?, gas_res_ohm = ?, moisture_pct = ?,
+       thermal_min_c = ?, thermal_avg_c = ?, thermal_max_c = ?, thermal_grid_json = NULL,
+       preflight_mask = ?, updated_at = ? WHERE unit_id = ?`
+    )
+      .bind(
+        active.mode,
+        active.actuatorBits,
+        active.faultFlags,
+        active.restingCycles,
+        active.elapsedSec,
+        active.remainingSec,
+        active.tempC,
+        active.humidityRh,
+        active.gasResOhm,
+        active.moisturePct,
+        active.thermalMinC,
+        active.thermalAvgC,
+        active.thermalMaxC,
+        active.preflightMask,
+        now,
+        env.UNIT_ID
+      )
+      .run();
+    return { keepRunning: true };
+  }
+
+  if (row.mode === DryerMode.SUN_BAKING) {
+    const nextElapsed = row.elapsed_sec + 1800;
+    const nextRem = Math.max(0, row.remaining_sec - 1800);
+    const nextTemp = Math.min(39.2, Math.round((row.temp_c + 0.08) * 10) / 10);
+    const nextMoist = Math.max(7.2, Math.round((row.moisture_pct - 0.35) * 10) / 10);
+    if (nextRem <= 0 || nextMoist <= 7.2) {
+      const aer = buildDemoScenario("aeration", row.batch_id);
+      await env.DB.prepare(
+        `UPDATE device_state SET mode = ?, actuator_bits = ?, fault_flags = 0,
+         elapsed_sec = ?, remaining_sec = 1800, temp_c = ?, humidity_rh = ?, gas_res_ohm = ?, moisture_pct = 7.2,
+         thermal_min_c = ?, thermal_avg_c = ?, thermal_max_c = ?, thermal_grid_json = NULL, updated_at = ?
+         WHERE unit_id = ?`
+      )
+        .bind(
+          aer.mode,
+          aer.actuatorBits,
+          nextElapsed,
+          aer.tempC,
+          aer.humidityRh,
+          aer.gasResOhm,
+          aer.thermalMinC,
+          aer.thermalAvgC,
+          aer.thermalMaxC,
+          now,
+          env.UNIT_ID
+        )
+        .run();
+      return { keepRunning: true };
+    }
+    await env.DB.prepare(
+      `UPDATE device_state SET elapsed_sec = ?, remaining_sec = ?, temp_c = ?, moisture_pct = ?,
+       thermal_grid_json = NULL, updated_at = ? WHERE unit_id = ?`
+    )
+      .bind(nextElapsed, nextRem, nextTemp, nextMoist, now, env.UNIT_ID)
+      .run();
+    return { keepRunning: true };
+  }
+
+  if (row.mode === DryerMode.AERATION) {
+    const nextRem = Math.max(0, row.remaining_sec - 180);
+    const nextTemp = Math.max(30.2, Math.round((row.temp_c - 0.15) * 10) / 10);
+    if (nextRem <= 0) {
+      const done = buildDemoScenario("complete", row.batch_id);
+      await env.DB.prepare(
+        `UPDATE device_state SET mode = ?, actuator_bits = 0, fault_flags = 0,
+         elapsed_sec = ?, remaining_sec = 0, temp_c = ?, humidity_rh = ?, gas_res_ohm = ?, moisture_pct = 7.0,
+         thermal_min_c = ?, thermal_avg_c = ?, thermal_max_c = ?, thermal_grid_json = NULL, updated_at = ?
+         WHERE unit_id = ?`
+      )
+        .bind(
+          done.mode,
+          Math.max(row.elapsed_sec, done.elapsedSec),
+          done.tempC,
+          done.humidityRh,
+          done.gasResOhm,
+          done.thermalMinC,
+          done.thermalAvgC,
+          done.thermalMaxC,
+          now,
+          env.UNIT_ID
+        )
+        .run();
+      if (done.alert) {
+        await recordAndFanOutAlert(env, done.alert);
+      }
+      return { keepRunning: false };
+    }
+    await env.DB.prepare(
+      "UPDATE device_state SET remaining_sec = ?, temp_c = ?, thermal_grid_json = NULL, updated_at = ? WHERE unit_id = ?"
+    )
+      .bind(nextRem, nextTemp, now, env.UNIT_ID)
+      .run();
+    return { keepRunning: true };
+  }
+
+  if (row.mode === DryerMode.MANUAL_COOLDOWN) {
+    const nextRem = Math.max(0, row.remaining_sec - 30);
+    const nextElapsed = row.elapsed_sec + 30;
+    const nextTemp = Math.max(29.8, Math.round((row.temp_c - 0.25) * 10) / 10);
+    await env.DB.prepare(
+      "UPDATE device_state SET elapsed_sec = ?, remaining_sec = ?, temp_c = ?, thermal_grid_json = NULL, updated_at = ? WHERE unit_id = ?"
+    )
+      .bind(nextElapsed, nextRem, nextTemp, now, env.UNIT_ID)
+      .run();
+    return { keepRunning: nextRem > 0 };
+  }
+
+  return { keepRunning: false };
+}
+
+export async function queueCommand(
+  env: WorkerRuntimeEnv,
+  cmdType: CommandTypeValue,
+  deviceConnected = false
+) {
   const now = Math.floor(Date.now() / 1000);
   const cmdId = crypto.randomUUID();
   const cmdName = COMMAND_NAMES[cmdType];
@@ -607,7 +727,7 @@ export async function queueCommand(env: WorkerRuntimeEnv, cmdType: CommandTypeVa
     .first<{ batch_id: number; is_demo: number }>();
 
   let simulated = false;
-  if (current?.is_demo === 1) {
+  if (!deviceConnected && current?.is_demo === 1) {
     let nextScenario: DemoScenario | null = null;
     if (cmdType === CommandType.START_BATCH || cmdType === CommandType.RETRY_CHECK) {
       nextScenario = "preflight";
@@ -654,6 +774,6 @@ export async function queueCommand(env: WorkerRuntimeEnv, cmdType: CommandTypeVa
     }
   }
 
-  logJson("command_queued", { cmdId, cmdName, simulated });
+  logJson("command_queued", { cmdId, cmdName, simulated, deviceConnected });
   return { id: cmdId, cmdType, cmdName, createdAt: now, simulated };
 }

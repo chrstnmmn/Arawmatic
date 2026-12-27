@@ -3,7 +3,7 @@ import {
   type AppLanguage,
   type DeviceStatePayload,
 } from "../../shared/types";
-import { AlertIcon, CheckIcon, ThermalIcon } from "../components/BareIcons";
+import { AlertIcon, CheckIcon, ThermalIcon, WifiOffIcon } from "../components/BareIcons";
 import { MetricCard } from "../components/MetricCard";
 import { ThermalCanvas } from "../components/ThermalCanvas";
 import { t } from "../i18n/strings";
@@ -19,6 +19,14 @@ export function ThermalScreen({ state, language }: ThermalScreenProps) {
 
   return (
     <main className="app-main">
+      {state.offline && (
+        <div className="banner banner--danger" role="alert">
+          <WifiOffIcon size={18} color="var(--sig-danger)" />
+          <span className="banner-title">
+            {s.thermalOfflineBanner(s.updatedAgo(state.lastSeenSec))}
+          </span>
+        </div>
+      )}
       <section className="panel">
         <div className="phase-header">
           <ThermalIcon size={24} color={tripped ? "var(--sig-danger)" : "var(--sig-amber)"} />

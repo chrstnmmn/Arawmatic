@@ -43,6 +43,7 @@ export function MetricCard(props: MetricCardProps) {
   const clamped = Math.max(0.02, Math.min(1, props.progress));
   const dashOffset = circumference * (1 - clamped);
   const stroke = props.ringColor ?? "var(--gauge-silver)";
+  const isLongWord = props.value.length >= 9;
   const isWord = /[a-zA-Z]{4,}/.test(props.value);
 
   return (
@@ -72,7 +73,7 @@ export function MetricCard(props: MetricCardProps) {
         </svg>
         <div className="metric-donut-center">
           <span
-            className={`metric-donut-val${isWord ? " metric-donut-val--word" : ""}`}
+            className={`metric-donut-val${isLongWord ? " metric-donut-val--long" : isWord ? " metric-donut-val--word" : ""}`}
           >
             {props.value}
           </span>

@@ -1,9 +1,10 @@
 import { useState } from "react";
-import type {
-  AlertSettings,
-  AppLanguage,
-  DemoScenario,
-  DeviceStatePayload,
+import {
+  DryerMode,
+  type AlertSettings,
+  type AppLanguage,
+  type DemoScenario,
+  type DeviceStatePayload,
 } from "../../shared/types";
 import { ActionButton } from "../components/ActionButton";
 import { LockIcon, QrIcon, ShareIcon } from "../components/BareIcons";
@@ -280,7 +281,7 @@ export function SettingsScreen({
       <section
         className="panel"
         style={
-          demoUnlocked
+          demoUnlocked || state.isDemo
             ? { backgroundColor: "var(--btn-amber)", color: "var(--tx-inverse)" }
             : undefined
         }
@@ -288,20 +289,20 @@ export function SettingsScreen({
         <div className="phase-header">
           <LockIcon
             size={22}
-            color={demoUnlocked ? "var(--tx-inverse)" : "var(--tx-secondary)"}
+            color={demoUnlocked || state.isDemo ? "var(--tx-inverse)" : "var(--tx-secondary)"}
           />
           <div className="phase-header-text">
             <h2
               className="section-title"
-              style={demoUnlocked ? { color: "var(--tx-inverse)" } : undefined}
+              style={demoUnlocked || state.isDemo ? { color: "var(--tx-inverse)" } : undefined}
             >
               {s.demoCardTitle}
             </h2>
             <p
               className="small-dim"
-              style={demoUnlocked ? { color: "var(--tx-inverse-sub)" } : undefined}
+              style={demoUnlocked || state.isDemo ? { color: "var(--tx-inverse-sub)" } : undefined}
             >
-              {demoUnlocked ? s.demoCardSubActive : s.demoCardSubLocked}
+              {demoUnlocked || state.isDemo ? s.demoCardSubActive : s.demoCardSubLocked}
             </p>
           </div>
         </div>
@@ -319,25 +320,49 @@ export function SettingsScreen({
           />
         ) : (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              {DEMO_BUTTONS.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => onDemoScenario(b.id)}
-                  style={{
-                    minHeight: 40,
-                    padding: "8px 10px",
-                    borderRadius: "var(--r-sm)",
-                    backgroundColor: "rgba(11, 13, 16, 0.14)",
-                    color: "var(--tx-inverse)",
-                    fontSize: 12,
-                    fontWeight: 700,
-                  }}
-                >
-                  {b.label}
-                </button>
+            <ul className="demo-explain-list">
+              {s.demoExplainItems.map((line) => (
+                <li key={line}>{line}</li>
               ))}
+            </ul>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+              {DEMO_BUTTONS.map((b) => {
+                const isActive =
+                  (b.id === "offline" && state.offline) ||
+                  (!state.offline &&
+                    ((b.id === "idle" && state.mode === DryerMode.IDLE) ||
+                      (b.id === "preflight" && state.mode === DryerMode.PREFLIGHT) ||
+                      (b.id === "sun_baking" && state.mode === DryerMode.SUN_BAKING) ||
+                      (b.id === "hotspot" && state.mode === DryerMode.CLOUD_REST) ||
+                      (b.id === "aeration" && state.mode === DryerMode.AERATION) ||
+                      (b.id === "complete" && state.mode === DryerMode.COMPLETE) ||
+                      (b.id === "cooldown" && state.mode === DryerMode.MANUAL_COOLDOWN) ||
+                      (b.id === "fault" && state.mode === DryerMode.FAULT) ||
+                      (b.id === "recovery" && state.mode === DryerMode.RECOVERY)));
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => onDemoScenario(b.id)}
+                    style={{
+                      minHeight: 40,
+                      padding: "8px 8px",
+                      borderRadius: "var(--r-sm)",
+                      backgroundColor: isActive
+                        ? "var(--tx-inverse)"
+                        : "rgba(11, 13, 16, 0.14)",
+                      color: isActive ? "var(--tx-primary)" : "var(--tx-inverse)",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {b.label}
+                  </button>
+                );
+              })}
             </div>
             <button
               type="button"
@@ -349,6 +374,7 @@ export function SettingsScreen({
                 color: "var(--tx-primary)",
                 fontSize: 13,
                 fontWeight: 700,
+                whiteSpace: "nowrap",
               }}
             >
               {s.demoExitBtn}

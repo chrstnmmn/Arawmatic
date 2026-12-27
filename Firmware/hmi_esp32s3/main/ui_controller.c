@@ -1,5 +1,6 @@
 #include "ui_controller.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "app_state.h"
@@ -19,9 +20,10 @@
 
 static const char *TAG = "ui_controller";
 
-#define STOP_HOLD_US         (3000000LL)  /* 3-second press-and-hold safety */
-#define PREFLIGHT_STEP_US    (800000LL)   /* 0.8s per check (4s total) */
-#define TELEMETRY_UI_US      (500000LL)   /* 2 Hz live label check (dirty-only) */
+#define STOP_HOLD_US           (3000000LL)  /* 3-second press-and-hold safety */
+#define PREFLIGHT_STEP_US      (1000000LL)  /* 1.0s per check (5s total) */
+#define PREFLIGHT_HOLD_DONE_US (600000LL)   /* Show 5/5 OK briefly before baking */
+#define TELEMETRY_UI_US        (500000LL)   /* 2 Hz live label check (dirty-only) */
 #define THERMAL_HOME_US      (1500000LL)  /* 0.67 Hz thermal update on Home */
 #define THERMAL_ACTIVE_US    (1000000LL)  /* 1 Hz thermal update on active screens */
 #define AUTO_DIM_TIMEOUT_MS  (300000U)    /* 5 min idle auto-dim */
@@ -196,6 +198,26 @@ static void format_days_hours(uint32_t sec, char *out, size_t out_len)
     uint32_t days = sec / 86400U;
     uint32_t hrs = (sec % 86400U) / 3600U;
     snprintf(out, out_len, "%ud %uh", (unsigned)days, (unsigned)hrs);
+}
+
+static void format_days_headline(uint32_t sec, char *out, size_t out_len)
+{
+    uint32_t days = sec / 86400U;
+    snprintf(out, out_len, "%u %s", (unsigned)days, (days == 1U) ? "DAY" : "DAYS");
+}
+
+static void format_hm_caption(uint32_t sec, const char *suffix, char *out, size_t out_len)
+{
+    uint32_t hrs = (sec % 86400U) / 3600U;
+    uint32_t mins = (sec % 3600U) / 60U;
+    snprintf(out, out_len, "%uh %02um %s", (unsigned)hrs, (unsigned)mins, suffix);
+}
+
+static void format_mm_ss(uint32_t sec, char *out, size_t out_len)
+{
+    uint32_t mins = sec / 60U;
+    uint32_t secs = sec % 60U;
+    snprintf(out, out_len, "%02u:%02u", (unsigned)mins, (unsigned)secs);
 }
 
 static void set_toggle_btn_pair(lv_obj_t *on_btn, lv_obj_t *off_btn, bool first_active)
@@ -422,7 +444,7 @@ static void update_preflight_step_visuals(uint8_t done_count)
             lv_obj_set_style_bg_color(dots[i], lv_color_hex(col), LV_PART_MAIN | LV_STATE_DEFAULT);
         }
         if (stats[i] != NULL) {
-            lv_label_set_text(stats[i], passed ? "OK" : (checking ? "Checking..." : "Pending"));
+            lv_label_set_text(stats[i], passed ? "OK" : (checking ? "CHECKING..." : "WAITING"));
             uint32_t tcol = passed ? 0x4DA870 : (checking ? 0xD4842A : 0x8B94A5);
             lv_obj_set_style_text_color(stats[i], lv_color_hex(tcol), LV_PART_MAIN | LV_STATE_DEFAULT);
         }
@@ -437,10 +459,22 @@ static void update_preflight_step_visuals(uint8_t done_count)
                  (unsigned)done_count, (unsigned)done_count);
         lv_label_set_text(objects.lbl_02_progress, buf);
     }
+
+    uint8_t mask = (done_count >= 5U) ? ARAWMATIC_PREFLIGHT_ALL_MASK
+                                      : (uint8_t)((1U << done_count) - 1U);
+    app_state_set_preflight(done_count, mask);
+
+    app_state_t st;
+    app_state_get(&st);
+    st.telemetry.elapsed_sec = done_count;
+    st.telemetry.remaining_sec = (done_count < 5U) ? (5U - done_count) : 0U;
+    app_state_set_telemetry(&st.telemetry);
+    cloud_sync_notify_state_changed();
 }
 
 static void start_preflight(void)
 {
+    cloud_sync_set_offline_sim(false);
     s_preflight_running = true;
     s_preflight_step = 0;
     s_preflight_last_us = esp_timer_get_time();
@@ -510,8 +544,10 @@ static void refresh_active_telemetry_ui(void)
         if (objects.arc_03_humidity) { int16_t v = (int16_t)t->humidity_rh; if (lv_arc_get_value(objects.arc_03_humidity) != v) lv_arc_set_value(objects.arc_03_humidity, v); }
         if (objects.arc_03_acidity) { int16_t v = acidity_arc_value(ARAWMATIC_MODE_SUN_BAKING, t->gas_res_ohm); if (lv_arc_get_value(objects.arc_03_acidity) != v) lv_arc_set_value(objects.arc_03_acidity, v); }
         if (objects.arc_03_moisture) { int16_t v = (int16_t)t->moisture_pct; if (lv_arc_get_value(objects.arc_03_moisture) != v) lv_arc_set_value(objects.arc_03_moisture, v); }
-        if (objects.lbl_03_days) { format_days_hours(t->elapsed_sec, buf, sizeof(buf)); set_label_if_changed(objects.lbl_03_days, buf); }
-        if (objects.lbl_03_left_days) { format_days_hours(t->remaining_sec, buf, sizeof(buf)); set_label_if_changed(objects.lbl_03_left_days, buf); }
+        if (objects.lbl_03_days) { format_days_headline(t->elapsed_sec, buf, sizeof(buf)); set_label_if_changed(objects.lbl_03_days, buf); }
+        if (objects.lbl_03_elapsed) { format_hm_caption(t->elapsed_sec, "so far", buf, sizeof(buf)); set_label_if_changed(objects.lbl_03_elapsed, buf); }
+        if (objects.lbl_03_left_days) { format_days_headline(t->remaining_sec, buf, sizeof(buf)); set_label_if_changed(objects.lbl_03_left_days, buf); }
+        if (objects.lbl_03_left_sub) { format_hm_caption(t->remaining_sec, "left", buf, sizeof(buf)); set_label_if_changed(objects.lbl_03_left_sub, buf); }
         set_actuator_dot(objects.dot_03_uv, objects.lbl_03_uv, uv_on, 0xD4842A, "UV");
         set_actuator_dot(objects.dot_03_heater, objects.lbl_03_heater, ht_on, 0xD4842A, "Heater");
         set_actuator_dot(objects.dot_03_fan, objects.lbl_03_fan, fn_on, 0x4DA870, "Fan");
@@ -529,6 +565,10 @@ static void refresh_active_telemetry_ui(void)
         if (objects.arc_04_humidity) { int16_t v = (int16_t)t->humidity_rh; if (lv_arc_get_value(objects.arc_04_humidity) != v) lv_arc_set_value(objects.arc_04_humidity, v); }
         if (objects.arc_04_acidity) { int16_t v = acidity_arc_value(ARAWMATIC_MODE_CLOUD_REST, t->gas_res_ohm); if (lv_arc_get_value(objects.arc_04_acidity) != v) lv_arc_set_value(objects.arc_04_acidity, v); }
         if (objects.arc_04_moisture) { int16_t v = (int16_t)t->moisture_pct; if (lv_arc_get_value(objects.arc_04_moisture) != v) lv_arc_set_value(objects.arc_04_moisture, v); }
+        if (objects.lbl_04_days) { format_days_headline(t->elapsed_sec, buf, sizeof(buf)); set_label_if_changed(objects.lbl_04_days, buf); }
+        if (objects.lbl_04_elapsed) { format_hm_caption(t->elapsed_sec, "so far", buf, sizeof(buf)); set_label_if_changed(objects.lbl_04_elapsed, buf); }
+        if (objects.lbl_04_left_days) { format_days_headline(t->remaining_sec, buf, sizeof(buf)); set_label_if_changed(objects.lbl_04_left_days, buf); }
+        if (objects.lbl_04_left_sub) { format_hm_caption(t->remaining_sec, "left", buf, sizeof(buf)); set_label_if_changed(objects.lbl_04_left_sub, buf); }
         set_actuator_dot(objects.dot_04_uv, objects.lbl_04_uv, uv_on, 0xD4842A, "UV");
         set_actuator_dot(objects.dot_04_heater, objects.lbl_04_heater, ht_on, 0xD4842A, "Heater");
         set_actuator_dot(objects.dot_04_fan, objects.lbl_04_fan, fn_on, 0x4DA870, "Fan");
@@ -537,7 +577,20 @@ static void refresh_active_telemetry_ui(void)
         if (objects.lbl_04_t_max) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_max_c); set_label_if_changed(objects.lbl_04_t_max, buf); }
         break;
 
-    case SCREEN_ID_P2_05_AERATION:
+    case SCREEN_ID_P2_05_AERATION: {
+        uint32_t rem = (t->remaining_sec > 1800U) ? 1800U : t->remaining_sec;
+        if (objects.lbl_05_timer) { format_mm_ss(rem, buf, sizeof(buf)); set_label_if_changed(objects.lbl_05_timer, buf); }
+        if (objects.bar_05_cool) {
+            int32_t pct = (int32_t)(((1800U - rem) * 100U) / 1800U);
+            if (lv_bar_get_value(objects.bar_05_cool) != pct) lv_bar_set_value(objects.bar_05_cool, pct, LV_ANIM_OFF);
+        }
+        if (objects.lbl_05_goal_val) { snprintf(buf, sizeof(buf), "Bean Moisture: %.1f%%", t->moisture_pct); set_label_if_changed(objects.lbl_05_goal_val, buf); }
+        if (objects.lbl_05_goal_sub) {
+            uint32_t d = t->elapsed_sec / 86400U;
+            uint32_t h = (t->elapsed_sec % 86400U) / 3600U;
+            snprintf(buf, sizeof(buf), "Total Drying Time: %u Days, %u Hours", (unsigned)d, (unsigned)h);
+            set_label_if_changed(objects.lbl_05_goal_sub, buf);
+        }
         if (objects.lbl_05_temp) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->temp_c); set_label_if_changed(objects.lbl_05_temp, buf); }
         if (objects.lbl_05_humidity) { snprintf(buf, sizeof(buf), "%.0f%%", t->humidity_rh); set_label_if_changed(objects.lbl_05_humidity, buf); }
         set_actuator_dot(objects.dot_05_uv, objects.lbl_05_uv, uv_on, 0xD4842A, "UV");
@@ -547,8 +600,15 @@ static void refresh_active_telemetry_ui(void)
         if (objects.lbl_05_t_avg) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_avg_c); set_label_if_changed(objects.lbl_05_t_avg, buf); }
         if (objects.lbl_05_t_max) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_max_c); set_label_if_changed(objects.lbl_05_t_max, buf); }
         break;
+    }
 
-    case SCREEN_ID_P2_09B_COOLDOWN:
+    case SCREEN_ID_P2_09B_COOLDOWN: {
+        uint32_t rem = (t->remaining_sec > 300U) ? 300U : t->remaining_sec;
+        if (objects.lbl_09b_timer) { format_mm_ss(rem, buf, sizeof(buf)); set_label_if_changed(objects.lbl_09b_timer, buf); }
+        if (objects.bar_09b_cool) {
+            int32_t pct = (int32_t)(((300U - rem) * 100U) / 300U);
+            if (lv_bar_get_value(objects.bar_09b_cool) != pct) lv_bar_set_value(objects.bar_09b_cool, pct, LV_ANIM_OFF);
+        }
         if (objects.lbl_09b_temp) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->temp_c); set_label_if_changed(objects.lbl_09b_temp, buf); }
         set_actuator_dot(objects.dot_09b_uv, objects.lbl_09b_uv, uv_on, 0xD4842A, "UV");
         set_actuator_dot(objects.dot_09b_heater, objects.lbl_09b_heater, ht_on, 0xD4842A, "Heater");
@@ -557,12 +617,44 @@ static void refresh_active_telemetry_ui(void)
         if (objects.lbl_09b_t_avg) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_avg_c); set_label_if_changed(objects.lbl_09b_t_avg, buf); }
         if (objects.lbl_09b_t_max) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_max_c); set_label_if_changed(objects.lbl_09b_t_max, buf); }
         break;
+    }
 
     case SCREEN_ID_P2_06_COMPLETE:
         if (objects.lbl_06_time) { format_days_hours(t->elapsed_sec, buf, sizeof(buf)); set_label_if_changed(objects.lbl_06_time, buf); }
         if (objects.lbl_06_moist) { snprintf(buf, sizeof(buf), "%.1f%%", t->moisture_pct); set_label_if_changed(objects.lbl_06_moist, buf); }
-        if (objects.lbl_06_cycles) { snprintf(buf, sizeof(buf), "%u cycles", (unsigned)t->resting_cycles); set_label_if_changed(objects.lbl_06_cycles, buf); }
+        if (objects.lbl_06_max_temp) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", fmaxf(39.4f, t->thermal_max_c)); set_label_if_changed(objects.lbl_06_max_temp, buf); }
+        if (objects.lbl_06_cycles) { snprintf(buf, sizeof(buf), "%ux", (unsigned)t->resting_cycles); set_label_if_changed(objects.lbl_06_cycles, buf); }
         break;
+
+    case SCREEN_ID_P2_07_RECOVERY: {
+        uint32_t d = t->elapsed_sec / 86400U;
+        uint32_t h = (t->elapsed_sec % 86400U) / 3600U;
+        uint32_t m = (t->elapsed_sec % 3600U) / 60U;
+        if (objects.lbl_07_batch) { snprintf(buf, sizeof(buf), "Batch #%02u", (unsigned)(t->batch_id > 0 ? t->batch_id : 5)); set_label_if_changed(objects.lbl_07_batch, buf); }
+        if (objects.lbl_07_time) { snprintf(buf, sizeof(buf), "Day %u, %uh %02um", (unsigned)d, (unsigned)h, (unsigned)m); set_label_if_changed(objects.lbl_07_time, buf); }
+        if (objects.lbl_07_moist) { snprintf(buf, sizeof(buf), "%.1f%%", t->moisture_pct); set_label_if_changed(objects.lbl_07_moist, buf); }
+        break;
+    }
+
+    case SCREEN_ID_P2_08_FAULT: {
+        bool f_uart = (t->fault_flags & ARAWMATIC_FAULT_UART_LINK) != 0;
+        bool f_sht  = (t->fault_flags & ARAWMATIC_FAULT_SHT45) != 0;
+        bool f_bme  = (t->fault_flags & ARAWMATIC_FAULT_BME680) != 0;
+        bool f_mlx  = (t->fault_flags & ARAWMATIC_FAULT_MLX90640) != 0;
+        lv_obj_t *st_lbls[4] = { objects.lbl_08_st1, objects.lbl_08_st2, objects.lbl_08_st3, objects.lbl_08_st4 };
+        bool failed[4] = { f_uart, f_sht, f_bme, f_mlx };
+        for (int i = 0; i < 4; i++) {
+            if (st_lbls[i] != NULL) {
+                set_label_if_changed(st_lbls[i], failed[i] ? "FAILED" : "OK");
+                lv_obj_set_style_text_color(st_lbls[i], lv_color_hex(failed[i] ? 0xD9433C : 0x4DA870),
+                                            LV_PART_MAIN | LV_STATE_DEFAULT);
+            }
+        }
+        if (objects.lbl_08_st5 != NULL) {
+            set_label_if_changed(objects.lbl_08_st5, "LOCKED OFF");
+        }
+        break;
+    }
 
     case SCREEN_ID_P2_11_SETTINGS:
         update_diagnostics_labels(&st);
@@ -572,8 +664,10 @@ static void refresh_active_telemetry_ui(void)
         break;
     }
 
-    /* Demo Mode auto-screen sync when user is viewing active drying flow */
-    if (demo_simulator_is_enabled()) {
+    /* Auto-navigate when aeration timer finishes, and demo-sync active cycle screens */
+    if (s_active_screen == SCREEN_ID_P2_05_AERATION && t->mode == ARAWMATIC_MODE_COMPLETE) {
+        nav_to(SCREEN_ID_P2_06_COMPLETE);
+    } else if (demo_simulator_is_enabled()) {
         if (s_active_screen == SCREEN_ID_P2_03_SUN_BAKING && t->mode == ARAWMATIC_MODE_CLOUD_REST) {
             nav_to(SCREEN_ID_P2_04_CLOUD_REST);
         } else if (s_active_screen == SCREEN_ID_P2_04_CLOUD_REST && t->mode == ARAWMATIC_MODE_SUN_BAKING) {
@@ -581,8 +675,6 @@ static void refresh_active_telemetry_ui(void)
         } else if ((s_active_screen == SCREEN_ID_P2_03_SUN_BAKING || s_active_screen == SCREEN_ID_P2_04_CLOUD_REST)
                    && t->mode == ARAWMATIC_MODE_AERATION) {
             nav_to(SCREEN_ID_P2_05_AERATION);
-        } else if (s_active_screen == SCREEN_ID_P2_05_AERATION && t->mode == ARAWMATIC_MODE_COMPLETE) {
-            nav_to(SCREEN_ID_P2_06_COMPLETE);
         }
     }
 }
@@ -623,9 +715,12 @@ static void on_start_drying(lv_event_t *e)
 static void on_preflight_cancel(lv_event_t *e)
 {
     (void)e;
+    cloud_sync_set_offline_sim(false);
     s_preflight_running = false;
+    app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
     demo_simulator_set_mode(ARAWMATIC_MODE_IDLE);
     nav_to(SCREEN_ID_P2_01_HOME);
+    cloud_sync_notify_state_changed();
 }
 
 static void on_stop_btn_event(lv_event_t *e)
@@ -664,22 +759,34 @@ static void on_modal_cancel(lv_event_t *e)
 static void on_modal_confirm(lv_event_t *e)
 {
     (void)e;
+    cloud_sync_set_offline_sim(false);
+    s_preflight_running = false;
+    app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
     demo_simulator_set_mode(ARAWMATIC_MODE_MANUAL_COOLDOWN);
     nav_to(SCREEN_ID_P2_09B_COOLDOWN);
+    cloud_sync_notify_state_changed();
 }
 
 static void on_go_home_idle(lv_event_t *e)
 {
     (void)e;
+    cloud_sync_set_offline_sim(false);
+    s_preflight_running = false;
+    app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
     demo_simulator_set_mode(ARAWMATIC_MODE_IDLE);
     nav_to(SCREEN_ID_P2_01_HOME);
+    cloud_sync_notify_state_changed();
 }
 
 static void on_recovery_resume(lv_event_t *e)
 {
     (void)e;
+    cloud_sync_set_offline_sim(false);
+    s_preflight_running = false;
+    app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
     demo_simulator_set_mode(ARAWMATIC_MODE_SUN_BAKING);
     nav_to(SCREEN_ID_P2_03_SUN_BAKING);
+    cloud_sync_notify_state_changed();
 }
 
 static void on_history_batch_click(lv_event_t *e)
@@ -789,6 +896,86 @@ static void refresh_cloud_sync_labels(const app_state_t *st)
     }
 }
 
+static void handle_remote_demo_event(uint8_t arg0)
+{
+    app_state_t st;
+    app_state_get(&st);
+
+    if (arg0 == (uint8_t)ARAWMATIC_DEMO_ARG_EXIT) {
+        cloud_sync_set_offline_sim(false);
+        demo_simulator_set_enabled(false);
+        st.settings.demo_mode = false;
+        app_state_set_settings(&st.settings);
+        s_preflight_running = false;
+        app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
+        demo_simulator_set_mode(ARAWMATIC_MODE_IDLE);
+        s_return_screen = SCREEN_ID_P2_01_HOME;
+        update_demo_button_visual(false);
+        update_diagnostics_labels(&st);
+        nav_to(SCREEN_ID_P2_01_HOME);
+        cloud_sync_notify_state_changed();
+        return;
+    }
+
+    demo_simulator_set_enabled(true);
+    st.settings.demo_mode = true;
+    app_state_set_settings(&st.settings);
+    update_demo_button_visual(true);
+    update_diagnostics_labels(&st);
+
+    if (arg0 == (uint8_t)ARAWMATIC_DEMO_ARG_OFFLINE) {
+        cloud_sync_set_offline_sim(true);
+        return;
+    }
+
+    cloud_sync_set_offline_sim(false);
+    s_preflight_running = false;
+    app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
+
+    switch ((arawmatic_demo_arg_t)arg0) {
+    case ARAWMATIC_DEMO_ARG_IDLE:
+        demo_simulator_set_mode(ARAWMATIC_MODE_IDLE);
+        nav_to(SCREEN_ID_P2_01_HOME);
+        break;
+    case ARAWMATIC_DEMO_ARG_PREFLIGHT:
+        start_preflight();
+        return; /* start_preflight already notifies cloud */
+    case ARAWMATIC_DEMO_ARG_SUN_BAKING:
+        demo_simulator_set_mode(ARAWMATIC_MODE_SUN_BAKING);
+        nav_to(SCREEN_ID_P2_03_SUN_BAKING);
+        break;
+    case ARAWMATIC_DEMO_ARG_HOTSPOT:
+        demo_simulator_trigger_hotspot();
+        nav_to(SCREEN_ID_P2_04_CLOUD_REST);
+        break;
+    case ARAWMATIC_DEMO_ARG_AERATION:
+        demo_simulator_set_mode(ARAWMATIC_MODE_AERATION);
+        nav_to(SCREEN_ID_P2_05_AERATION);
+        break;
+    case ARAWMATIC_DEMO_ARG_COMPLETE:
+        demo_simulator_set_mode(ARAWMATIC_MODE_COMPLETE);
+        nav_to(SCREEN_ID_P2_06_COMPLETE);
+        break;
+    case ARAWMATIC_DEMO_ARG_COOLDOWN:
+        demo_simulator_set_mode(ARAWMATIC_MODE_MANUAL_COOLDOWN);
+        nav_to(SCREEN_ID_P2_09B_COOLDOWN);
+        break;
+    case ARAWMATIC_DEMO_ARG_FAULT:
+        demo_simulator_set_mode(ARAWMATIC_MODE_FAULT);
+        nav_to(SCREEN_ID_P2_08_FAULT);
+        break;
+    case ARAWMATIC_DEMO_ARG_RECOVERY:
+        demo_simulator_set_mode(ARAWMATIC_MODE_RECOVERY);
+        nav_to(SCREEN_ID_P2_07_RECOVERY);
+        break;
+    default:
+        break;
+    }
+
+    refresh_active_telemetry_ui();
+    cloud_sync_notify_state_changed();
+}
+
 static void handle_remote_cloud_command(void)
 {
     arawmatic_cmd_t cmd;
@@ -796,35 +983,39 @@ static void handle_remote_cloud_command(void)
         return;
     }
 
-    ESP_LOGI(TAG, "Executing remote command from app: type=%d", (int)cmd.cmd_type);
+    ESP_LOGI(TAG, "Executing remote command from app: type=%d arg0=%d",
+             (int)cmd.cmd_type, (int)cmd.arg0);
     switch ((arawmatic_cmd_type_t)cmd.cmd_type) {
     case ARAWMATIC_CMD_START_BATCH:
     case ARAWMATIC_CMD_RETRY_CHECK:
-        demo_simulator_set_mode(ARAWMATIC_MODE_PREFLIGHT);
-        s_preflight_running = true;
-        s_preflight_step = 0;
-        s_preflight_last_us = esp_timer_get_time();
-        update_preflight_step_visuals(0);
-        nav_to(SCREEN_ID_P2_02_PREFLIGHT);
-        cloud_sync_notify_state_changed();
+        start_preflight();
         break;
     case ARAWMATIC_CMD_STOP_BATCH:
+        cloud_sync_set_offline_sim(false);
         s_preflight_running = false;
+        app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
         demo_simulator_set_mode(ARAWMATIC_MODE_MANUAL_COOLDOWN);
         nav_to(SCREEN_ID_P2_09B_COOLDOWN);
         cloud_sync_notify_state_changed();
         break;
     case ARAWMATIC_CMD_RESUME_BATCH:
+        cloud_sync_set_offline_sim(false);
         s_preflight_running = false;
+        app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
         demo_simulator_set_mode(ARAWMATIC_MODE_SUN_BAKING);
         nav_to(SCREEN_ID_P2_03_SUN_BAKING);
         cloud_sync_notify_state_changed();
         break;
     case ARAWMATIC_CMD_DISCARD_BATCH:
+        cloud_sync_set_offline_sim(false);
         s_preflight_running = false;
+        app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
         demo_simulator_set_mode(ARAWMATIC_MODE_IDLE);
         nav_to(SCREEN_ID_P2_01_HOME);
         cloud_sync_notify_state_changed();
+        break;
+    case ARAWMATIC_CMD_DEMO_EVENT:
+        handle_remote_demo_event(cmd.arg0);
         break;
     default:
         break;
@@ -845,6 +1036,7 @@ static void on_demo_toggle(lv_event_t *e)
 {
     (void)e;
     bool next = !demo_simulator_is_enabled();
+    cloud_sync_set_offline_sim(false);
     demo_simulator_set_enabled(next);
 
     app_state_t st;
@@ -854,6 +1046,19 @@ static void on_demo_toggle(lv_event_t *e)
 
     update_demo_button_visual(next);
     update_diagnostics_labels(&st);
+
+    if (next) {
+        if (st.telemetry.mode == ARAWMATIC_MODE_IDLE) {
+            start_preflight();
+            return;
+        }
+    } else {
+        s_preflight_running = false;
+        app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
+        demo_simulator_set_mode(ARAWMATIC_MODE_IDLE);
+        s_return_screen = SCREEN_ID_P2_01_HOME;
+    }
+    cloud_sync_notify_state_changed();
 }
 
 static const char *rssi_quality_label(int8_t rssi)
@@ -1342,15 +1547,22 @@ static void on_demo_cycle_screen(lv_event_t *e)
     if (!demo_simulator_is_enabled()) {
         return;
     }
+    cloud_sync_set_offline_sim(false);
+    s_preflight_running = false;
+    app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
     switch (s_active_screen) {
-    case SCREEN_ID_P2_01_HOME:       demo_simulator_set_mode(ARAWMATIC_MODE_SUN_BAKING); nav_to(SCREEN_ID_P2_03_SUN_BAKING); break;
-    case SCREEN_ID_P2_03_SUN_BAKING: demo_simulator_set_mode(ARAWMATIC_MODE_CLOUD_REST); nav_to(SCREEN_ID_P2_04_CLOUD_REST); break;
-    case SCREEN_ID_P2_04_CLOUD_REST: demo_simulator_set_mode(ARAWMATIC_MODE_AERATION);   nav_to(SCREEN_ID_P2_05_AERATION);   break;
-    case SCREEN_ID_P2_05_AERATION:   demo_simulator_set_mode(ARAWMATIC_MODE_COMPLETE);   nav_to(SCREEN_ID_P2_06_COMPLETE);   break;
-    case SCREEN_ID_P2_06_COMPLETE:   demo_simulator_set_mode(ARAWMATIC_MODE_RECOVERY);   nav_to(SCREEN_ID_P2_07_RECOVERY);   break;
-    case SCREEN_ID_P2_07_RECOVERY:   demo_simulator_set_mode(ARAWMATIC_MODE_FAULT);      nav_to(SCREEN_ID_P2_08_FAULT);      break;
-    default:                         demo_simulator_set_mode(ARAWMATIC_MODE_IDLE);       nav_to(SCREEN_ID_P2_01_HOME);       break;
+    case SCREEN_ID_P2_01_HOME:       start_preflight(); return;
+    case SCREEN_ID_P2_02_PREFLIGHT:  demo_simulator_set_mode(ARAWMATIC_MODE_SUN_BAKING);     nav_to(SCREEN_ID_P2_03_SUN_BAKING); break;
+    case SCREEN_ID_P2_03_SUN_BAKING: demo_simulator_set_mode(ARAWMATIC_MODE_CLOUD_REST);     nav_to(SCREEN_ID_P2_04_CLOUD_REST); break;
+    case SCREEN_ID_P2_04_CLOUD_REST: demo_simulator_set_mode(ARAWMATIC_MODE_AERATION);       nav_to(SCREEN_ID_P2_05_AERATION);   break;
+    case SCREEN_ID_P2_05_AERATION:   demo_simulator_set_mode(ARAWMATIC_MODE_COMPLETE);       nav_to(SCREEN_ID_P2_06_COMPLETE);   break;
+    case SCREEN_ID_P2_06_COMPLETE:   demo_simulator_set_mode(ARAWMATIC_MODE_MANUAL_COOLDOWN); nav_to(SCREEN_ID_P2_09B_COOLDOWN); break;
+    case SCREEN_ID_P2_09B_COOLDOWN:  demo_simulator_set_mode(ARAWMATIC_MODE_RECOVERY);       nav_to(SCREEN_ID_P2_07_RECOVERY);   break;
+    case SCREEN_ID_P2_07_RECOVERY:   demo_simulator_set_mode(ARAWMATIC_MODE_FAULT);          nav_to(SCREEN_ID_P2_08_FAULT);      break;
+    default:                         demo_simulator_set_mode(ARAWMATIC_MODE_IDLE);           nav_to(SCREEN_ID_P2_01_HOME);       break;
     }
+    refresh_active_telemetry_ui();
+    cloud_sync_notify_state_changed();
 }
 
 static void bind_click(lv_obj_t *obj, lv_event_cb_t cb, void *user_data)
@@ -1523,10 +1735,12 @@ esp_err_t ui_controller_init(void)
     }
 
     /* Demo Mode quick-tour shortcut: tap the mode pill label in topbar */
-    lv_obj_t *tour_lbls[4] = {
-        objects.lbl_01_state, objects.lbl_03_state, objects.lbl_04_state, objects.lbl_05_state
+    lv_obj_t *tour_lbls[9] = {
+        objects.lbl_01_state, objects.lbl_02_state, objects.lbl_03_state,
+        objects.lbl_04_state, objects.lbl_05_state, objects.lbl_06_state,
+        objects.lbl_07_state, objects.lbl_08_state, objects.lbl_09b_state
     };
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 9; i++) {
         if (tour_lbls[i] != NULL) {
             lv_obj_add_flag(tour_lbls[i], LV_OBJ_FLAG_CLICKABLE);
             bind_click(tour_lbls[i], on_demo_cycle_screen, NULL);
@@ -1570,15 +1784,19 @@ void ui_controller_tick(void)
 
     /* Pre-flight automated 5-step sequence */
     if (s_preflight_running && s_active_screen == SCREEN_ID_P2_02_PREFLIGHT) {
-        if ((now_us - s_preflight_last_us) >= PREFLIGHT_STEP_US) {
+        int64_t wait_us = (s_preflight_step >= 5U) ? PREFLIGHT_HOLD_DONE_US : PREFLIGHT_STEP_US;
+        if ((now_us - s_preflight_last_us) >= wait_us) {
             s_preflight_last_us = now_us;
             s_preflight_step++;
-            if (s_preflight_step <= 5) {
+            if (s_preflight_step <= 5U) {
                 update_preflight_step_visuals(s_preflight_step);
             } else {
                 s_preflight_running = false;
+                app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
                 demo_simulator_set_mode(ARAWMATIC_MODE_SUN_BAKING);
                 nav_to(SCREEN_ID_P2_03_SUN_BAKING);
+                refresh_active_telemetry_ui();
+                cloud_sync_notify_state_changed();
             }
         }
     }

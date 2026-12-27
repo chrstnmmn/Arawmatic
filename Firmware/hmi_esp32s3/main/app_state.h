@@ -43,6 +43,8 @@ typedef struct {
 typedef struct {
     arawmatic_telemetry_t telemetry;
     app_settings_t        settings;
+    uint8_t               preflight_step;
+    uint8_t               preflight_mask;
     app_wifi_state_t      wifi_state;
     bool                  wifi_connected;
     bool                  wifi_has_saved;
@@ -56,6 +58,7 @@ typedef struct {
 esp_err_t app_state_init(void);
 void      app_state_get(app_state_t *out_state);
 void      app_state_set_telemetry(const arawmatic_telemetry_t *telemetry);
+void      app_state_set_preflight(uint8_t step, uint8_t mask);
 void      app_state_set_settings(const app_settings_t *settings);
 void      app_state_set_wifi(const app_wifi_info_t *wifi);
 

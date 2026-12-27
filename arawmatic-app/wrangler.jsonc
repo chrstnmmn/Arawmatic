@@ -45,6 +45,6 @@
     "UNIT_ID": "arawmatic-01",
     "UNIT_NAME": "Arawmatic #01",
     "FARM_NAME": "Dariano Cacao Farm",
-    "OFFLINE_TIMEOUT_SEC": "90"
+    "OFFLINE_TIMEOUT_SEC": "12"
   }
 }

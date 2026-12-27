@@ -104,6 +104,9 @@ button {
   font-size: 12px;
   font-weight: 500;
   color: var(--tx-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-dot {
@@ -195,10 +198,19 @@ button {
   justify-content: center;
   gap: 4px;
   height: 64px;
+  min-width: 0;
   color: var(--tx-muted);
   font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
   transition: color var(--t-press) ease;
+}
+
+.bottom-tab span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .bottom-tab--active {
@@ -310,18 +322,24 @@ button {
 
 /* Typography helpers */
 .label-caps {
-  font-size: 11px;
+  font-size: clamp(9.5px, 2.7vw, 11px);
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--tx-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .section-title {
-  font-size: 15px;
+  font-size: clamp(13.5px, 3.8vw, 15px);
   font-weight: 700;
   color: var(--tx-primary);
   letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .muted-text {
@@ -331,35 +349,131 @@ button {
 }
 
 .small-dim {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--tx-muted);
   line-height: 1.35;
+}
+
+.card > .small-dim,
+.metric-donut-wrap > .small-dim {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 /* Metric Grids */
 .metric-grid-2 {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
 .metric-grid-3 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
 .metric-card-value {
-  font-size: 26px;
+  font-size: clamp(20px, 6.2vw, 26px);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.1;
   color: var(--tx-primary);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .metric-card-value--sm {
-  font-size: 20px;
+  font-size: clamp(14px, 4.2vw, 18px);
+}
+
+/* Figma M03 2-column drying time / est. time left cards */
+.time-card {
+  background-color: var(--bg-panel);
+  border-radius: var(--r-card);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.time-card-value {
+  font-size: clamp(20px, 6vw, 24px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  color: var(--tx-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.time-card-sub {
+  font-size: clamp(10.5px, 2.9vw, 12px);
+  font-weight: 500;
+  color: var(--tx-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Figma M03 clickable thermal bed summary strip */
+.thermal-strip {
+  width: 100%;
+  background-color: var(--bg-panel);
+  border-radius: var(--r-card);
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  transition: background-color var(--t-press) ease;
+}
+
+.thermal-strip:active {
+  background-color: var(--bg-card);
+}
+
+.thermal-strip-text {
+  font-size: clamp(11px, 3vw, 12.5px);
+  font-weight: 600;
+  color: var(--tx-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.thermal-strip-action {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sig-amber);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Figma M12b / Aeration countdown timer */
+.cooldown-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0 4px;
+}
+
+.cooldown-timer {
+  font-size: clamp(40px, 12vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--tx-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .metric-donut-wrap {
@@ -367,10 +481,11 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 12px 10px;
+  gap: 6px;
+  padding: 12px 8px;
   background-color: var(--bg-card);
   border-radius: var(--r-card);
+  min-width: 0;
 }
 
 .metric-donut-box {
@@ -394,24 +509,30 @@ button {
 }
 
 .metric-donut-val {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--tx-primary);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .metric-donut-val--word {
-  font-size: 12.5px;
-  letter-spacing: -0.01em;
+  font-size: 12px;
+  letter-spacing: -0.015em;
+}
+
+.metric-donut-val--long {
+  font-size: 9.8px;
+  letter-spacing: -0.025em;
 }
 
 /* Flush actuator strip below hairline */
 .actuator-strip {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 12px var(--sp-lg);
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 12px var(--sp-md);
+  gap: 4px;
   background-color: var(--bg-panel);
 }
 
@@ -419,10 +540,16 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: 5px;
+  font-size: clamp(10.5px, 2.9vw, 11.5px);
   font-weight: 600;
   color: var(--tx-dim);
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.actuator-item + .actuator-item {
+  border-left: 1px solid var(--divider-hairline);
 }
 
 .actuator-item--on {
@@ -462,16 +589,24 @@ button {
 }
 
 .btn-title {
-  font-size: 15px;
+  font-size: clamp(12.5px, 3.6vw, 14.5px);
   font-weight: 700;
   letter-spacing: 0.01em;
   line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .btn-sub {
-  font-size: 12px;
+  font-size: clamp(10.5px, 2.9vw, 12px);
   font-weight: 500;
   line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .btn--amber {
@@ -611,17 +746,20 @@ button {
 
 .pair-option {
   min-height: 40px;
-  padding: 8px 10px;
+  padding: 8px 8px;
   border-radius: var(--r-sm);
   background-color: var(--btn-secondary);
   color: var(--tx-secondary);
-  font-size: 12px;
+  font-size: clamp(10.5px, 2.9vw, 12px);
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background-color var(--t-press) ease, color var(--t-press) ease;
 }
 
@@ -657,12 +795,15 @@ button {
   border-radius: var(--r-sm);
   background-color: var(--btn-secondary);
   color: var(--tx-secondary);
-  font-size: 12px;
+  font-size: clamp(11px, 3vw, 12px);
   font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background-color var(--t-press) ease;
 }
 
@@ -868,11 +1009,13 @@ button {
 .batch-title {
   font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .batch-sub {
   font-size: 12px;
   color: var(--tx-secondary);
+  white-space: nowrap;
 }
 
 /* Thermal viewport */
@@ -941,15 +1084,97 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 10px 12px;
   background-color: var(--bg-card);
   border-radius: var(--r-sm);
-  font-size: 13px;
+  font-size: clamp(11.5px, 3.2vw, 13px);
   font-weight: 600;
+  min-width: 0;
 }
 
 .check-left {
   display: flex;
   align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.check-left > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.check-status {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.check-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.demo-explain-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--tx-inverse-sub);
+}
+
+/* M09b HMI Powered Off key-value list & locked controls */
+.kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
+  min-width: 0;
+}
+
+.kv-key {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--tx-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.kv-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tx-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.offline-lock-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--tx-primary);
+}
+
+.actuator-item--dim {
+  color: var(--tx-dim);
 }

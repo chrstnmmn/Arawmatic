@@ -86,6 +86,21 @@ export const THERMAL_COLS = 32;
 export const THERMAL_ROWS = 24;
 export const HOTSPOT_LIMIT_C = 40.0;
 export const TARGET_MOISTURE_PCT = 7.0;
+export const PREFLIGHT_ALL_MASK = 31;
+
+export const DEMO_SCENARIO_ARGS: Record<DemoScenario, number> = {
+  exit: 0,
+  idle: 1,
+  preflight: 2,
+  sun_baking: 3,
+  hotspot: 4,
+  aeration: 5,
+  complete: 6,
+  cooldown: 7,
+  fault: 8,
+  recovery: 9,
+  offline: 10,
+};
 
 export function getAcidityStatus(mode: number, gasResOhm: number): AcidityKey {
   if (mode === DryerMode.IDLE || mode === DryerMode.PREFLIGHT) return "ready";
@@ -166,8 +181,36 @@ export function generateThermalGrid(
   return grid;
 }
 
+export function splitDaysHoursMins(totalSec: number) {
+  const s = Math.max(0, Math.floor(totalSec));
+  const days = Math.floor(s / 86400);
+  const hours = Math.floor((s % 86400) / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  return {
+    days,
+    hours,
+    mins,
+    secs,
+    daysLabel: `${days} ${days === 1 ? "DAY" : "DAYS"}`,
+    hmText: `${hours}h ${String(mins).padStart(2, "0")}m`,
+  };
+}
+
+export function formatMmSs(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 export function formatDuration(totalSec: number): string {
   const s = Math.max(0, Math.floor(totalSec));
+  if (s >= 86400) {
+    const days = Math.floor(s / 86400);
+    const hrs = Math.floor((s % 86400) / 3600);
+    return `${days}d ${hrs}h`;
+  }
   const hrs = Math.floor(s / 3600);
   const mins = Math.floor((s % 3600) / 60);
   const secs = s % 60;
@@ -226,6 +269,8 @@ export interface DeviceStatePayload {
   preflightMask: number;
   isDemo: boolean;
   offline: boolean;
+  deviceConnected: boolean;
+  offlineTimeoutSec: number;
   lastSeenSec: number;
   updatedAt: number;
   pendingCommand: PendingCommand | null;

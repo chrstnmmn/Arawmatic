@@ -3,6 +3,7 @@ import {
   AlertType,
   COMMAND_NAMES,
   CommandType,
+  DEMO_SCENARIO_ARGS,
   getAcidityStatus,
   type AlertSettings,
   type AlertTypeValue,
@@ -13,7 +14,7 @@ import {
   type DryerModeValue,
   type TelemetryPoint,
 } from "../shared/types";
-import { buildDemoScenario, buildScenarioGrid } from "./demo";
+import { buildDemoScenario } from "./demo";
 import { DryerHub } from "./dryer-hub";
 import { isEmailProviderConfigured } from "./email";
 import {
@@ -176,7 +177,8 @@ app.get("/state", async (c) => {
   if (!(await requireClient(c))) {
     return c.json({ error: "unauthorized" }, 401);
   }
-  const payload = await buildDeviceStatePayload(c.env);
+  const { devices } = await getHubStub(c.env).getConnectionCounts();
+  const payload = await buildDeviceStatePayload(c.env, devices > 0);
   return c.json(payload);
 });
 
@@ -197,7 +199,7 @@ app.post("/telemetry", async (c) => {
   }
 
   const res = await ingestTelemetry(c.env, body);
-  c.executionCtx.waitUntil(getHubStub(c.env).broadcastState());
+  c.executionCtx.waitUntil(getHubStub(c.env).onHttpTelemetry());
 
   return c.json({
     ok: true,
@@ -223,8 +225,10 @@ app.post("/command", async (c) => {
     return c.json({ error: "invalid_command" }, 400);
   }
 
-  const queued = await queueCommand(c.env, cmdType);
   const stub = getHubStub(c.env);
+  const { devices } = await stub.getConnectionCounts();
+  const deviceConnected = devices > 0;
+  const queued = await queueCommand(c.env, cmdType, deviceConnected);
 
   let wsDelivered = 0;
   if (!queued.simulated) {
@@ -235,6 +239,8 @@ app.post("/command", async (c) => {
       created_at: queued.createdAt,
     });
     wsDelivered = pushed.delivered;
+  } else {
+    c.executionCtx.waitUntil(stub.ensureDemoTicker());
   }
   c.executionCtx.waitUntil(stub.broadcastState());
 
@@ -561,12 +567,30 @@ app.post("/demo/trigger", async (c) => {
     return c.json({ error: "invalid_scenario" }, 400);
   }
 
+  const stub = getHubStub(c.env);
+  const { devices } = await stub.getConnectionCounts();
+  const deviceConnected = devices > 0;
+  const arg0 = DEMO_SCENARIO_ARGS[scenario];
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  let wsDelivered = 0;
+  if (deviceConnected) {
+    const pushed = await stub.pushCommand({
+      id: crypto.randomUUID(),
+      cmd_type: CommandType.DEMO_EVENT,
+      cmd_name: COMMAND_NAMES[CommandType.DEMO_EVENT],
+      arg0,
+      arg1: 0,
+      created_at: nowSec,
+    });
+    wsDelivered = pushed.delivered;
+  }
+
   const current = await c.env.DB.prepare("SELECT batch_id FROM device_state WHERE unit_id = ?")
     .bind(c.env.UNIT_ID)
     .first<{ batch_id: number }>();
   const s = buildDemoScenario(scenario, current?.batch_id ?? 5);
-  const gridJson = buildScenarioGrid(s);
-  const updatedAt = Math.floor(Date.now() / 1000) + s.updatedAtOffsetSec;
+  const updatedAt = nowSec + s.updatedAtOffsetSec;
 
   await c.env.DB.prepare(
     `INSERT INTO device_state (
@@ -574,7 +598,7 @@ app.post("/demo/trigger", async (c) => {
       elapsed_sec, remaining_sec, temp_c, humidity_rh, gas_res_ohm, moisture_pct,
       thermal_min_c, thermal_avg_c, thermal_max_c, thermal_grid_json,
       preflight_mask, is_demo, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
     ON CONFLICT(unit_id) DO UPDATE SET
       mode = excluded.mode,
       actuator_bits = excluded.actuator_bits,
@@ -590,7 +614,7 @@ app.post("/demo/trigger", async (c) => {
       thermal_min_c = excluded.thermal_min_c,
       thermal_avg_c = excluded.thermal_avg_c,
       thermal_max_c = excluded.thermal_max_c,
-      thermal_grid_json = excluded.thermal_grid_json,
+      thermal_grid_json = NULL,
       preflight_mask = excluded.preflight_mask,
       is_demo = excluded.is_demo,
       updated_at = excluded.updated_at`
@@ -611,20 +635,24 @@ app.post("/demo/trigger", async (c) => {
       s.thermalMinC,
       s.thermalAvgC,
       s.thermalMaxC,
-      gridJson,
       s.preflightMask,
       s.isDemo,
       updatedAt
     )
     .run();
 
-  if (s.alert) {
+  // When a live HMI is connected, let the HMI emit the transition alert once to avoid duplicates.
+  if (s.alert && !deviceConnected) {
     c.executionCtx.waitUntil(recordAndFanOutAlert(c.env, s.alert));
   }
-  c.executionCtx.waitUntil(getHubStub(c.env).broadcastState());
+  await stub.setStandaloneDemo(!deviceConnected && scenario !== "offline" && scenario !== "exit");
+  c.executionCtx.waitUntil(stub.broadcastState());
+  if (!deviceConnected && scenario !== "offline" && scenario !== "exit") {
+    c.executionCtx.waitUntil(stub.ensureDemoTicker());
+  }
 
-  logJson("demo_scenario_applied", { scenario, mode: s.mode });
-  return c.json({ ok: true, scenario, mode: s.mode });
+  logJson("demo_scenario_applied", { scenario, mode: s.mode, deviceConnected, wsDelivered });
+  return c.json({ ok: true, scenario, mode: s.mode, deviceConnected, wsDelivered });
 });
 
 app.onError((err, c) => {
