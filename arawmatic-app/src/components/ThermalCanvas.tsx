@@ -2,20 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { HOTSPOT_LIMIT_C, THERMAL_COLS, THERMAL_ROWS } from "../../shared/types";
 import { AlertIcon } from "./BareIcons";
 
-// Dark Industrial heat ramp matching Figma M06 & firmware ui_thermal.c
+// Ironbow heat ramp matching HMI Firmware/hmi_esp32s3/main/ui_thermal.c
 const PALETTE: [number, [number, number, number]][] = [
-  [0.0, [0x1c, 0x23, 0x2d]],
-  [0.2, [0x2b, 0x35, 0x44]],
-  [0.36, [0x32, 0x3e, 0x4f]],
-  [0.54, [0x5a, 0x46, 0x3b]],
-  [0.72, [0x9c, 0x5d, 0x2d]],
-  [0.86, [0xd4, 0x84, 0x2a]],
-  [1.0, [0xd9, 0x43, 0x3c]],
+  [0.0, [0x14, 0x12, 0x26]],
+  [0.18, [0x3b, 0x28, 0x70]],
+  [0.36, [0x8e, 0x34, 0x6e]],
+  [0.54, [0xd4, 0x55, 0x38]],
+  [0.72, [0xe8, 0x92, 0x2d]],
+  [0.88, [0xf7, 0xd2, 0x5c]],
+  [1.0, [0xff, 0xf7, 0xd6]],
 ];
 
 function tempToRgb(tempC: number): [number, number, number] {
   const minScale = 24;
-  const maxScale = 42;
+  const maxScale = 44;
   const t = Math.max(0, Math.min(1, (tempC - minScale) / (maxScale - minScale)));
   for (let i = 0; i < PALETTE.length - 1; i++) {
     const [t0, c0] = PALETTE[i];
@@ -104,33 +104,39 @@ export function ThermalCanvas({
     }
     ctx.putImageData(img, 0, 0);
 
-    // Subtle hotspot dashed crosshair ring when tray exceeds 40°C
-    if (maxC >= HOTSPOT_LIMIT_C) {
-      const hc = hotIdx % THERMAL_COLS;
-      const hr = Math.floor(hotIdx / THERMAL_COLS);
-      const px = (hc / (THERMAL_COLS - 1)) * width;
-      const py = (hr / (THERMAL_ROWS - 1)) * height;
+    // HMI-style crosshair reticle at hottest pixel + dashed warning ring when >= 40°C
+    const hc = hotIdx % THERMAL_COLS;
+    const hr = Math.floor(hotIdx / THERMAL_COLS);
+    const px = ((hc + 0.5) / THERMAL_COLS) * width;
+    const py = ((hr + 0.5) / THERMAL_ROWS) * height;
+    const isHotspot = maxC >= HOTSPOT_LIMIT_C;
+    const retColor = isHotspot ? "#E05252" : "#ECEFF4";
 
-      ctx.save();
-      ctx.strokeStyle = "#F1F3F6";
-      ctx.lineWidth = 1.6;
+    ctx.save();
+    ctx.strokeStyle = retColor;
+    ctx.fillStyle = retColor;
+    ctx.lineWidth = 1.6;
+    if (isHotspot) {
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.arc(px, py, 16, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.moveTo(px - 22, py);
-      ctx.lineTo(px - 8, py);
-      ctx.moveTo(px + 8, py);
-      ctx.lineTo(px + 22, py);
-      ctx.moveTo(px, py - 22);
-      ctx.lineTo(px, py - 8);
-      ctx.moveTo(px, py + 8);
-      ctx.lineTo(px, py + 22);
-      ctx.stroke();
-      ctx.restore();
     }
+    ctx.beginPath();
+    ctx.moveTo(px - 8, py);
+    ctx.lineTo(px - 2, py);
+    ctx.moveTo(px + 2, py);
+    ctx.lineTo(px + 8, py);
+    ctx.moveTo(px, py - 8);
+    ctx.lineTo(px, py - 2);
+    ctx.moveTo(px, py + 2);
+    ctx.lineTo(px, py + 8);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(px, py, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
     if (probe) {
       const px = probe.u * width;

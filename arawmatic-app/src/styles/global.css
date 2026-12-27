@@ -1069,18 +1069,108 @@ button {
 
 .thermal-scale {
   width: 100%;
-  height: 10px;
+  height: 8px;
   border-radius: var(--r-pill);
   background: linear-gradient(
     90deg,
-    #1c232d 0%,
-    #2b3544 18%,
-    #323e4f 34%,
-    #5a463b 52%,
-    #9c5d2d 70%,
-    #d4842a 85%,
-    #d9433c 100%
+    #141226 0%,
+    #141226 16%,
+    #3b2870 30.4%,
+    #8e346e 44.8%,
+    #d45538 59.2%,
+    #e8922d 73.6%,
+    #f7d25c 86.4%,
+    #fff7d6 96%,
+    #fff7d6 100%
   );
+}
+
+.thermal-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tx-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.thermal-meters {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 3px 0;
+}
+
+.thermal-meter-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background-color: var(--gauge-track);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.thermal-meter-fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  transition: width 300ms ease, background-color 300ms ease;
+}
+
+.thermal-limit-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 80%;
+  width: 2px;
+  transform: translateX(-50%);
+  background-color: var(--sig-danger);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.thermal-live-line {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 3px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(11, 13, 16, 0.9);
+  transition: left 300ms ease, background-color 300ms ease;
+  pointer-events: none;
+}
+
+.thermal-ticks {
+  position: relative;
+  height: 14px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tx-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.thermal-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.thermal-tick--start {
+  left: 0;
+  transform: none;
+}
+
+.thermal-tick--end {
+  right: 0;
+  transform: none;
+}
+
+.thermal-tick--limit {
+  left: 80%;
+  color: var(--sig-danger);
 }
 
 .thermal-hotspot-badge {

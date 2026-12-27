@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "app_state.h"
+#include "demo_simulator.h"
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
@@ -70,6 +71,8 @@ static char                       s_ws_rx_buf[CLOUD_RESP_MAX_BYTES];
 static size_t                     s_ws_rx_len = 0;
 static char                       s_ws_uri[192];
 static char                       s_ws_headers[160];
+static float                      s_cloud_thermal_frame[ARAWMATIC_THERMAL_POINTS];
+static char                       s_thermal_grid_json[4800];
 
 static void handle_incoming_command_json(cJSON *cmd_obj)
 {
@@ -238,7 +241,7 @@ static void ensure_ws_started(bool wifi_connected)
             .network_timeout_ms = 10000,
             .ping_interval_sec = 25,
             .task_stack = 6144,
-            .buffer_size = 1024,
+            .buffer_size = 5120,
         };
         s_ws = esp_websocket_client_init(&ws_cfg);
         if (s_ws == NULL) {
@@ -320,6 +323,36 @@ static int perform_post_json(const char *path, const char *json_body, char *out_
     return status;
 }
 
+static bool is_thermal_active_mode(uint8_t mode)
+{
+    return mode == (uint8_t)ARAWMATIC_MODE_SUN_BAKING ||
+           mode == (uint8_t)ARAWMATIC_MODE_CLOUD_REST ||
+           mode == (uint8_t)ARAWMATIC_MODE_AERATION ||
+           mode == (uint8_t)ARAWMATIC_MODE_MANUAL_COOLDOWN;
+}
+
+static bool format_thermal_grid_json(char *out, size_t out_size)
+{
+    if (out == NULL || out_size < 4U) {
+        return false;
+    }
+    demo_simulator_get_thermal_frame(s_cloud_thermal_frame);
+    size_t pos = 0;
+    out[pos++] = '[';
+    for (uint32_t i = 0; i < ARAWMATIC_THERMAL_POINTS; i++) {
+        int n = snprintf(out + pos, out_size - pos,
+                         (i == 0U) ? "%.1f" : ",%.1f",
+                         (double)s_cloud_thermal_frame[i]);
+        if (n < 0 || (size_t)n >= (out_size - pos - 2U)) {
+            return false;
+        }
+        pos += (size_t)n;
+    }
+    out[pos++] = ']';
+    out[pos] = '\0';
+    return true;
+}
+
 static char *build_telemetry_json(const app_state_t *st, const char *ack_id, bool include_ws_type)
 {
     const arawmatic_telemetry_t *tel = &st->telemetry;
@@ -344,6 +377,10 @@ static char *build_telemetry_json(const app_state_t *st, const char *ack_id, boo
     cJSON_AddNumberToObject(root, "thermal_min_c", tel->thermal_min_c);
     cJSON_AddNumberToObject(root, "thermal_avg_c", tel->thermal_avg_c);
     cJSON_AddNumberToObject(root, "thermal_max_c", tel->thermal_max_c);
+    if (is_thermal_active_mode(tel->mode) &&
+        format_thermal_grid_json(s_thermal_grid_json, sizeof(s_thermal_grid_json))) {
+        cJSON_AddRawToObject(root, "thermal_grid", s_thermal_grid_json);
+    }
     cJSON_AddNumberToObject(root, "preflight_mask", (int)st->preflight_mask);
     cJSON_AddNumberToObject(root, "is_demo", st->settings.demo_mode ? 1 : 0);
     if (ack_id != NULL && ack_id[0] != '\0') {

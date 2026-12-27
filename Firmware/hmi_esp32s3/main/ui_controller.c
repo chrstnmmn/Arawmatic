@@ -85,6 +85,15 @@ static int64_t          s_last_heartbeat_us = 0;
 static uint32_t         s_lock_timeouts = 0;
 static float            s_thermal_frame[ARAWMATIC_THERMAL_POINTS];
 
+typedef struct {
+    lv_obj_t *fill;
+    lv_obj_t *marker;
+    lv_obj_t *val_lbl;
+} thermal_meter_ui_t;
+
+/* Indexed: 0 = Sun-Baking, 1 = Cloud-Rest, 2 = Aeration, 3 = Cooldown */
+static thermal_meter_ui_t s_thermal_meters[4];
+
 static lv_obj_t *get_screen_obj(enum ScreensEnum screen_id)
 {
     switch (screen_id) {
@@ -478,6 +487,155 @@ static void start_preflight(void)
     nav_to(SCREEN_ID_P2_02_PREFLIGHT);
 }
 
+static void setup_thermal_scale_widget(lv_obj_t *lbl45,
+                                       lv_obj_t *segs[6],
+                                       lv_obj_t *red_line,
+                                       lv_obj_t *lbl40,
+                                       lv_obj_t *lbl20,
+                                       bool standby,
+                                       thermal_meter_ui_t *out_meter)
+{
+    lv_obj_t *scale_box = (red_line != NULL) ? lv_obj_get_parent(red_line) : NULL;
+    if (scale_box == NULL) {
+        return;
+    }
+
+    /* Ironbow legend stops matching ui_thermal.c (top to bottom: 42.9..22.1 C) */
+    static const uint32_t k_ironbow_seg_hex[6] = {
+        0xFBE499, 0xEA9A33, 0xD0533B, 0x7B316E, 0x2D1F55, 0x141226
+    };
+    lv_opa_t dim_opa = standby ? 110 : LV_OPA_COVER;
+
+    for (int i = 0; i < 6; i++) {
+        if (segs[i] != NULL) {
+            lv_obj_set_pos(segs[i], 3, 22 + i * 28);
+            lv_obj_set_size(segs[i], 8, 28);
+            lv_obj_set_style_bg_color(segs[i], lv_color_hex(k_ironbow_seg_hex[i]),
+                                      LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_bg_opa(segs[i], dim_opa, LV_PART_MAIN | LV_STATE_DEFAULT);
+        }
+    }
+
+    if (lbl45 != NULL) {
+        lv_obj_set_pos(lbl45, 0, 4);
+        lv_obj_set_width(lbl45, 26);
+        lv_obj_set_style_text_opa(lbl45, dim_opa, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    if (lbl20 != NULL) {
+        lv_obj_set_pos(lbl20, 0, 196);
+        lv_obj_set_width(lbl20, 26);
+        lv_obj_set_style_text_opa(lbl20, dim_opa, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    if (lbl40 != NULL) {
+        lv_obj_set_pos(lbl40, 26, 50);
+        lv_obj_set_style_text_opa(lbl40, dim_opa, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+
+    /* Second vertical track: actual live peak tray reading */
+    lv_obj_t *track = lv_obj_create(scale_box);
+    lv_obj_set_pos(track, 14, 22);
+    lv_obj_set_size(track, 8, 168);
+    lv_obj_clear_flag(track, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(track, lv_color_hex(0x1C232D), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(track, dim_opa, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(track, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_color(track, lv_color_hex(0x2C3544), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_radius(track, 2, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_all(track, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    if (!standby && out_meter != NULL) {
+        lv_obj_t *fill = lv_obj_create(scale_box);
+        lv_obj_set_pos(fill, 15, 190);
+        lv_obj_set_size(fill, 6, 0);
+        lv_obj_clear_flag(fill, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_style_bg_opa(fill, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_border_width(fill, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_radius(fill, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_pad_all(fill, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+        out_meter->fill = fill;
+    }
+
+    /* Stretch red 40 C limit line across both bars */
+    lv_obj_set_pos(red_line, 1, 56);
+    lv_obj_set_size(red_line, 23, 2);
+    lv_obj_set_style_bg_opa(red_line, dim_opa, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_move_foreground(red_line);
+
+    if (!standby && out_meter != NULL) {
+        lv_obj_t *marker = lv_obj_create(scale_box);
+        lv_obj_set_pos(marker, 0, 100);
+        lv_obj_set_size(marker, 25, 3);
+        lv_obj_clear_flag(marker, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_style_bg_color(marker, lv_color_hex(0xECEFF4), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_bg_opa(marker, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_border_width(marker, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_border_color(marker, lv_color_hex(0x0B0D10), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_radius(marker, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_pad_all(marker, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_move_foreground(marker);
+
+        lv_obj_t *val_lbl = lv_label_create(scale_box);
+        lv_obj_set_style_text_font(val_lbl, &ui_font_jbmono_m_10, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_color(val_lbl, lv_color_hex(0xECEFF4), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_pos(val_lbl, 26, 94);
+        lv_label_set_text(val_lbl, "");
+
+        out_meter->marker = marker;
+        out_meter->val_lbl = val_lbl;
+    }
+}
+
+static void update_thermal_meter_ui(int slot, float max_c)
+{
+    if (slot < 0 || slot >= 4) {
+        return;
+    }
+    thermal_meter_ui_t *m = &s_thermal_meters[slot];
+    if (m->fill == NULL || m->marker == NULL || m->val_lbl == NULL) {
+        return;
+    }
+
+    float c = max_c;
+    if (c < 20.0f) c = 20.0f;
+    if (c > 45.0f) c = 45.0f;
+    float frac = (c - 20.0f) / 25.0f;
+
+    int fill_h = (int)(frac * 166.0f + 0.5f);
+    if (fill_h < 2) fill_h = 2;
+    if (fill_h > 166) fill_h = 166;
+    int top_y = 189 - fill_h;
+
+    int marker_y = 22 + (int)((1.0f - frac) * 168.0f + 0.5f);
+    if (marker_y < 22) marker_y = 22;
+    if (marker_y > 190) marker_y = 190;
+
+    uint32_t fill_col = (max_c >= ARAWMATIC_HOTSPOT_LIMIT_C) ? 0xE05252
+                      : ((max_c >= 34.0f) ? 0xE8922D : 0x4EA3D8);
+    uint32_t mark_col = (max_c >= ARAWMATIC_HOTSPOT_LIMIT_C) ? 0xFF6B6B : 0xECEFF4;
+
+    lv_obj_set_pos(m->fill, 15, top_y);
+    lv_obj_set_height(m->fill, fill_h);
+    lv_obj_set_style_bg_color(m->fill, lv_color_hex(fill_col), LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    lv_obj_set_pos(m->marker, 0, marker_y - 1);
+    lv_obj_set_style_bg_color(m->marker, lv_color_hex(mark_col), LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    int val_y = marker_y - 6;
+    if (val_y < 18) val_y = 18;
+    if (val_y > 184) val_y = 184;
+    int diff = (val_y > 50) ? (val_y - 50) : (50 - val_y);
+    if (diff < 12) {
+        val_y = (marker_y <= 56) ? 38 : 62;
+    }
+
+    char tbuf[16];
+    snprintf(tbuf, sizeof(tbuf), "%.0f\xc2\xb0", (double)max_c);
+    set_label_if_changed(m->val_lbl, tbuf);
+    lv_obj_set_pos(m->val_lbl, 26, val_y);
+    lv_obj_set_style_text_color(m->val_lbl, lv_color_hex(mark_col), LV_PART_MAIN | LV_STATE_DEFAULT);
+}
+
 static void refresh_active_telemetry_ui(void)
 {
     app_state_t st;
@@ -547,6 +705,7 @@ static void refresh_active_telemetry_ui(void)
         if (objects.lbl_03_t_min) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_min_c); set_label_if_changed(objects.lbl_03_t_min, buf); }
         if (objects.lbl_03_t_avg) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_avg_c); set_label_if_changed(objects.lbl_03_t_avg, buf); }
         if (objects.lbl_03_t_max) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_max_c); set_label_if_changed(objects.lbl_03_t_max, buf); }
+        update_thermal_meter_ui(0, t->thermal_max_c);
         break;
 
     case SCREEN_ID_P2_04_CLOUD_REST:
@@ -568,6 +727,7 @@ static void refresh_active_telemetry_ui(void)
         if (objects.lbl_04_t_min) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_min_c); set_label_if_changed(objects.lbl_04_t_min, buf); }
         if (objects.lbl_04_t_avg) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_avg_c); set_label_if_changed(objects.lbl_04_t_avg, buf); }
         if (objects.lbl_04_t_max) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_max_c); set_label_if_changed(objects.lbl_04_t_max, buf); }
+        update_thermal_meter_ui(1, t->thermal_max_c);
         break;
 
     case SCREEN_ID_P2_05_AERATION: {
@@ -592,6 +752,7 @@ static void refresh_active_telemetry_ui(void)
         if (objects.lbl_05_t_min) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_min_c); set_label_if_changed(objects.lbl_05_t_min, buf); }
         if (objects.lbl_05_t_avg) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_avg_c); set_label_if_changed(objects.lbl_05_t_avg, buf); }
         if (objects.lbl_05_t_max) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_max_c); set_label_if_changed(objects.lbl_05_t_max, buf); }
+        update_thermal_meter_ui(2, t->thermal_max_c);
         break;
     }
 
@@ -609,6 +770,7 @@ static void refresh_active_telemetry_ui(void)
         if (objects.lbl_09b_t_min) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_min_c); set_label_if_changed(objects.lbl_09b_t_min, buf); }
         if (objects.lbl_09b_t_avg) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_avg_c); set_label_if_changed(objects.lbl_09b_t_avg, buf); }
         if (objects.lbl_09b_t_max) { snprintf(buf, sizeof(buf), "%.1f\xc2\xb0""C", t->thermal_max_c); set_label_if_changed(objects.lbl_09b_t_max, buf); }
+        update_thermal_meter_ui(3, t->thermal_max_c);
         break;
     }
 
@@ -1646,6 +1808,14 @@ esp_err_t ui_controller_init(void)
         lv_label_set_text_static(objects.lbl_01_t_max, "-- \xc2\xb0""C");
         lv_obj_set_style_text_color(objects.lbl_01_t_max, lv_color_hex(0x8B94A5), LV_PART_MAIN | LV_STATE_DEFAULT);
     }
+    {
+        lv_obj_t *segs_01[6] = {
+            objects.obj13, objects.obj14, objects.obj15,
+            objects.obj16, objects.obj17, objects.obj18
+        };
+        setup_thermal_scale_widget(objects.obj12, segs_01, objects.obj19,
+                                   objects.obj20, objects.obj21, true, NULL);
+    }
 
     /* 02 Pre-Flight */
     bind_click(objects.btn_02_cancel, on_preflight_cancel, NULL);
@@ -1654,16 +1824,40 @@ esp_err_t ui_controller_init(void)
     bind_click(objects.btn_03_history, on_open_history, NULL);
     bind_click(objects.btn_03_settings, on_open_settings, NULL);
     bind_stop_btn(0, objects.btn_03_stop, objects.lbl_03_stop_text);
+    {
+        lv_obj_t *segs_03[6] = {
+            objects.obj50, objects.obj51, objects.obj52,
+            objects.obj53, objects.obj54, objects.obj55
+        };
+        setup_thermal_scale_widget(objects.obj49, segs_03, objects.obj56,
+                                   objects.obj57, objects.obj58, false, &s_thermal_meters[0]);
+    }
 
     /* 04 Cloud-Rest */
     bind_click(objects.btn_04_history, on_open_history, NULL);
     bind_click(objects.btn_04_settings, on_open_settings, NULL);
     bind_stop_btn(1, objects.btn_04_stop, objects.lbl_04_stop_text);
+    {
+        lv_obj_t *segs_04[6] = {
+            objects.obj78, objects.obj79, objects.obj80,
+            objects.obj81, objects.obj82, objects.obj83
+        };
+        setup_thermal_scale_widget(objects.obj77, segs_04, objects.obj84,
+                                   objects.obj85, objects.obj86, false, &s_thermal_meters[1]);
+    }
 
     /* 05 Aeration */
     bind_click(objects.btn_05_history, on_open_history, NULL);
     bind_click(objects.btn_05_settings, on_open_settings, NULL);
     bind_stop_btn(2, objects.btn_05_stop, objects.lbl_05_stop_text);
+    {
+        lv_obj_t *segs_05[6] = {
+            objects.obj102, objects.obj103, objects.obj104,
+            objects.obj105, objects.obj106, objects.obj107
+        };
+        setup_thermal_scale_widget(objects.obj101, segs_05, objects.obj108,
+                                   objects.obj109, objects.obj110, false, &s_thermal_meters[2]);
+    }
 
     /* 09 Stop Modal & 09b Cooldown */
     bind_click(objects.btn_09_cancel, on_modal_cancel, NULL);
@@ -1671,6 +1865,14 @@ esp_err_t ui_controller_init(void)
     bind_click(objects.btn_09b_history, on_open_history, NULL);
     bind_click(objects.btn_09b_settings, on_open_settings, NULL);
     bind_click(objects.btn_09b_home, on_go_home_idle, NULL);
+    {
+        lv_obj_t *segs_09b[6] = {
+            objects.obj169, objects.obj170, objects.obj171,
+            objects.obj172, objects.obj173, objects.obj174
+        };
+        setup_thermal_scale_widget(objects.obj168, segs_09b, objects.obj175,
+                                   objects.obj176, objects.obj177, false, &s_thermal_meters[3]);
+    }
 
     /* 06 Complete */
     bind_click(objects.btn_06_history, on_open_history, NULL);

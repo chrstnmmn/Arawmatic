@@ -129,33 +129,20 @@ export function generateThermalGrid(
 ): number[] {
   const grid = new Array<number>(THERMAL_COLS * THERMAL_ROWS);
   const isHotspot = maxC >= HOTSPOT_LIMIT_C || mode === DryerMode.CLOUD_REST;
-  const hotspotX = isHotspot ? 21.5 : 15.5;
-  const hotspotY = isHotspot ? 9.5 : 11.5;
-  const coolX = isHotspot ? 5.0 : 3.0;
-  const coolY = isHotspot ? 18.0 : 2.0;
+  const cx = isHotspot ? 20.0 : 16.0;
+  const cy = isHotspot ? 10.0 : 11.0;
 
   let rawMin = Infinity;
   let rawMax = -Infinity;
 
   for (let r = 0; r < THERMAL_ROWS; r++) {
     for (let c = 0; c < THERMAL_COLS; c++) {
-      const dxH = (c - hotspotX) / (isHotspot ? 6.2 : 11.5);
-      const dyH = (r - hotspotY) / (isHotspot ? 4.8 : 9.0);
-      const peak = Math.exp(-(dxH * dxH + dyH * dyH));
-
-      const dxS = (c - 10.5) / 8.5;
-      const dyS = (r - 13.5) / 7.0;
-      const secondary = 0.38 * Math.exp(-(dxS * dxS + dyS * dyS));
-
-      const dxC = (c - coolX) / 10.0;
-      const dyC = (r - coolY) / 9.0;
-      const trough = -0.22 * Math.exp(-(dxC * dxC + dyC * dyC));
-
-      const ripple =
-        0.04 * Math.sin(c * 0.65 + r * 0.35) +
-        0.025 * Math.cos(c * 0.25 - r * 0.7);
-
-      const v = peak + secondary + trough + ripple;
+      const dx = c - cx;
+      const dy = r - cy;
+      const dist2 = dx * dx + dy * dy;
+      const heat = Math.exp(-dist2 / 48.0);
+      const ripple = 0.06 * Math.sin(c * 0.45) * Math.cos(r * 0.5);
+      const v = heat + ripple;
       grid[r * THERMAL_COLS + c] = v;
       if (v < rawMin) rawMin = v;
       if (v > rawMax) rawMax = v;

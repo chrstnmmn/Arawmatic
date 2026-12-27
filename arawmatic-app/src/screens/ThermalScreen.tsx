@@ -22,6 +22,12 @@ export function ThermalScreen({ state, language }: ThermalScreenProps) {
     state.mode === DryerMode.AERATION ||
     state.mode === DryerMode.MANUAL_COOLDOWN;
   const tripped = isThermalActive && state.thermalMaxC >= HOTSPOT_LIMIT_C;
+  const peakPct = Math.max(0, Math.min(100, ((state.thermalMaxC - 20) / 25) * 100));
+  const meterFillColor = tripped
+    ? "var(--sig-danger)"
+    : state.thermalMaxC >= 34
+      ? "var(--sig-amber)"
+      : "var(--sig-cool)";
 
   return (
     <main className="app-main">
@@ -60,21 +66,44 @@ export function ThermalScreen({ state, language }: ThermalScreenProps) {
         )}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 6, opacity: isThermalActive ? 1 : 0.4 }}>
-          <div className="thermal-scale" aria-hidden="true" />
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              fontSize: 11,
-              fontWeight: 600,
-              color: "var(--tx-muted)",
-              fontVariantNumeric: "tabular-nums",
-            }}
-          >
-            <span>20°C</span>
-            <span>30°C</span>
-            <span>40°C</span>
-            <span>45°C</span>
+          <div className="thermal-meter-head">
+            <span>{s.thermalMeterLabel}</span>
+            <span>
+              <strong style={{ color: !isThermalActive ? "var(--tx-muted)" : tripped ? "var(--sig-danger)" : "var(--tx-primary)" }}>
+                {isThermalActive ? `${state.thermalMaxC.toFixed(1)}°C` : "-- °C"}
+              </strong>
+              {" / "}
+              <span style={{ color: "var(--sig-danger)" }}>{s.thermalLimitShort}</span>
+            </span>
+          </div>
+          <div className="thermal-meters">
+            <div className="thermal-scale" aria-hidden="true" />
+            <div className="thermal-meter-track" aria-hidden="true">
+              <div
+                className="thermal-meter-fill"
+                style={{
+                  width: isThermalActive ? `${Math.max(2, peakPct)}%` : "0%",
+                  backgroundColor: meterFillColor,
+                }}
+              />
+            </div>
+            <div className="thermal-limit-line" aria-hidden="true" />
+            {isThermalActive && (
+              <div
+                className="thermal-live-line"
+                style={{
+                  left: `${peakPct}%`,
+                  backgroundColor: tripped ? "#ff6b6b" : "#eceff4",
+                }}
+                aria-hidden="true"
+              />
+            )}
+          </div>
+          <div className="thermal-ticks">
+            <span className="thermal-tick thermal-tick--start">20°C</span>
+            <span className="thermal-tick" style={{ left: "40%" }}>30°C</span>
+            <span className="thermal-tick thermal-tick--limit">40°C</span>
+            <span className="thermal-tick thermal-tick--end">45°C</span>
           </div>
         </div>
       </section>
