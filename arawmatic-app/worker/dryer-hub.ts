@@ -335,7 +335,9 @@ export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
           const thermalGrid =
             Array.isArray(body.thermal_grid) && body.thermal_grid.length === 768
               ? body.thermal_grid
-              : generateThermalGrid(mode, thermalMinC, thermalAvgC, thermalMaxC);
+              : base.mode === mode && base.thermalGrid.length === 768
+                ? base.thermalGrid
+                : generateThermalGrid(mode, thermalMinC, thermalAvgC, thermalMaxC);
           const preflightMask =
             typeof body.preflight_mask === "number"
               ? body.preflight_mask & PREFLIGHT_ALL_MASK

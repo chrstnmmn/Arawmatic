@@ -7,6 +7,7 @@
 #include "demo_simulator.h"
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
+#include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -69,10 +70,15 @@ static char                       s_resp_buf[CLOUD_RESP_MAX_BYTES];
 static size_t                     s_resp_len = 0;
 static char                       s_ws_rx_buf[CLOUD_RESP_MAX_BYTES];
 static size_t                     s_ws_rx_len = 0;
+#define CLOUD_THERMAL_JSON_MAX_BYTES   4800U
+#define CLOUD_THERMAL_GRID_INTERVAL_US 1000000LL /* 1 Hz thermal grid stream (matches HMI) */
+
 static char                       s_ws_uri[192];
 static char                       s_ws_headers[160];
-static float                      s_cloud_thermal_frame[ARAWMATIC_THERMAL_POINTS];
-static char                       s_thermal_grid_json[4800];
+static float                     *s_cloud_thermal_frame = NULL;
+static char                      *s_thermal_grid_json = NULL;
+static int64_t                    s_last_grid_sent_us = 0;
+static uint8_t                    s_last_grid_mode = 0xFFU;
 
 static void handle_incoming_command_json(cJSON *cmd_obj)
 {
@@ -241,7 +247,7 @@ static void ensure_ws_started(bool wifi_connected)
             .network_timeout_ms = 10000,
             .ping_interval_sec = 25,
             .task_stack = 6144,
-            .buffer_size = 5120,
+            .buffer_size = 2048,
         };
         s_ws = esp_websocket_client_init(&ws_cfg);
         if (s_ws == NULL) {
@@ -333,7 +339,7 @@ static bool is_thermal_active_mode(uint8_t mode)
 
 static bool format_thermal_grid_json(char *out, size_t out_size)
 {
-    if (out == NULL || out_size < 4U) {
+    if (out == NULL || out_size < 4U || s_cloud_thermal_frame == NULL) {
         return false;
     }
     demo_simulator_get_thermal_frame(s_cloud_thermal_frame);
@@ -377,9 +383,18 @@ static char *build_telemetry_json(const app_state_t *st, const char *ack_id, boo
     cJSON_AddNumberToObject(root, "thermal_min_c", tel->thermal_min_c);
     cJSON_AddNumberToObject(root, "thermal_avg_c", tel->thermal_avg_c);
     cJSON_AddNumberToObject(root, "thermal_max_c", tel->thermal_max_c);
-    if (is_thermal_active_mode(tel->mode) &&
-        format_thermal_grid_json(s_thermal_grid_json, sizeof(s_thermal_grid_json))) {
-        cJSON_AddRawToObject(root, "thermal_grid", s_thermal_grid_json);
+    if (include_ws_type && is_thermal_active_mode(tel->mode) && s_thermal_grid_json != NULL) {
+        int64_t now_us = esp_timer_get_time();
+        if (tel->mode != s_last_grid_mode ||
+            (now_us - s_last_grid_sent_us) >= CLOUD_THERMAL_GRID_INTERVAL_US) {
+            if (format_thermal_grid_json(s_thermal_grid_json, CLOUD_THERMAL_JSON_MAX_BYTES)) {
+                cJSON_AddRawToObject(root, "thermal_grid", s_thermal_grid_json);
+                s_last_grid_sent_us = now_us;
+                s_last_grid_mode = tel->mode;
+            }
+        }
+    } else if (!is_thermal_active_mode(tel->mode)) {
+        s_last_grid_mode = tel->mode;
     }
     cJSON_AddNumberToObject(root, "preflight_mask", (int)st->preflight_mask);
     cJSON_AddNumberToObject(root, "is_demo", st->settings.demo_mode ? 1 : 0);
@@ -541,6 +556,23 @@ esp_err_t cloud_sync_init(void)
     if (ARAWMATIC_DEVICE_API_KEY[0] == '\0') {
         ESP_LOGW(TAG, "cloud_secrets.h missing or empty — cloud sync disabled");
         return ESP_OK;
+    }
+
+    if (s_cloud_thermal_frame == NULL) {
+        s_cloud_thermal_frame = heap_caps_malloc(
+            ARAWMATIC_THERMAL_POINTS * sizeof(float),
+            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (s_cloud_thermal_frame == NULL) {
+            s_cloud_thermal_frame = malloc(ARAWMATIC_THERMAL_POINTS * sizeof(float));
+        }
+    }
+    if (s_thermal_grid_json == NULL) {
+        s_thermal_grid_json = heap_caps_malloc(
+            CLOUD_THERMAL_JSON_MAX_BYTES,
+            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (s_thermal_grid_json == NULL) {
+            s_thermal_grid_json = malloc(CLOUD_THERMAL_JSON_MAX_BYTES);
+        }
     }
 
     if (s_task == NULL) {

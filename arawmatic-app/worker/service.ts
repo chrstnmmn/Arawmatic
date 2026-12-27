@@ -466,7 +466,11 @@ export async function ingestTelemetry(env: WorkerRuntimeEnv, body: TelemetryInge
       thermal_min_c = excluded.thermal_min_c,
       thermal_avg_c = excluded.thermal_avg_c,
       thermal_max_c = excluded.thermal_max_c,
-      thermal_grid_json = excluded.thermal_grid_json,
+      thermal_grid_json = CASE
+        WHEN excluded.thermal_grid_json IS NOT NULL THEN excluded.thermal_grid_json
+        WHEN device_state.mode = excluded.mode THEN device_state.thermal_grid_json
+        ELSE NULL
+      END,
       preflight_mask = excluded.preflight_mask,
       is_demo = excluded.is_demo,
       updated_at = excluded.updated_at`
