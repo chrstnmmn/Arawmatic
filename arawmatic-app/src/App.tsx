@@ -50,6 +50,7 @@ export function App() {
   const [connectError, setConnectError] = useState<string | null>(null);
   const [connectSlow, setConnectSlow] = useState(false);
   const reconnectWsRef = useRef<(() => void) | null>(null);
+  const sendWsCommandRef = useRef<((cmdType: CommandTypeValue) => boolean) | null>(null);
 
   useEffect(() => {
     const tick = window.setInterval(() => {
@@ -108,6 +109,7 @@ export function App() {
   useEffect(() => {
     if (!paired) {
       reconnectWsRef.current = null;
+      sendWsCommandRef.current = null;
       return;
     }
     refreshState();
@@ -236,6 +238,17 @@ export function App() {
     };
 
     reconnectWsRef.current = forceReconnect;
+    sendWsCommandRef.current = (cmdType: CommandTypeValue): boolean => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.send(JSON.stringify({ type: "command", cmd_type: cmdType }));
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      return false;
+    };
     connectWs();
 
     // HTTP fallback poll runs whenever WS is closed OR quiet for >6s
@@ -266,6 +279,7 @@ export function App() {
     return () => {
       closed = true;
       reconnectWsRef.current = null;
+      sendWsCommandRef.current = null;
       clearTimers();
       if (ws) {
         const old = ws;
@@ -300,6 +314,9 @@ export function App() {
   };
 
   const handleCommand = async (cmdType: CommandTypeValue) => {
+    if (sendWsCommandRef.current?.(cmdType)) {
+      return;
+    }
     await sendDryerCommand(cmdType);
     await refreshState();
   };

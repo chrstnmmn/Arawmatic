@@ -707,10 +707,11 @@ export async function stepStandaloneDemo(env: WorkerRuntimeEnv): Promise<{ keepR
 export async function queueCommand(
   env: WorkerRuntimeEnv,
   cmdType: CommandTypeValue,
-  deviceConnected = false
+  deviceConnected = false,
+  cmdIdOverride?: string
 ) {
   const now = Math.floor(Date.now() / 1000);
-  const cmdId = crypto.randomUUID();
+  const cmdId = cmdIdOverride ?? crypto.randomUUID();
   const cmdName = COMMAND_NAMES[cmdType];
 
   await env.DB.prepare(

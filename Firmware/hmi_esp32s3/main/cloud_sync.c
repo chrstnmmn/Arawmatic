@@ -30,7 +30,7 @@
 
 static const char *TAG = "cloud_sync";
 
-#define CLOUD_SYNC_WS_INTERVAL_MS   1000U
+#define CLOUD_SYNC_WS_INTERVAL_MS   500U
 #define CLOUD_SYNC_HTTP_INTERVAL_MS 3000U
 #define CLOUD_SYNC_TIMEOUT_MS       8000
 #define CLOUD_RESP_MAX_BYTES        1024

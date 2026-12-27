@@ -996,6 +996,7 @@ static void handle_remote_cloud_command(void)
         app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
         demo_simulator_set_mode(ARAWMATIC_MODE_MANUAL_COOLDOWN);
         nav_to(SCREEN_ID_P2_09B_COOLDOWN);
+        refresh_active_telemetry_ui();
         cloud_sync_notify_state_changed();
         break;
     case ARAWMATIC_CMD_RESUME_BATCH:
@@ -1004,6 +1005,7 @@ static void handle_remote_cloud_command(void)
         app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
         demo_simulator_set_mode(ARAWMATIC_MODE_SUN_BAKING);
         nav_to(SCREEN_ID_P2_03_SUN_BAKING);
+        refresh_active_telemetry_ui();
         cloud_sync_notify_state_changed();
         break;
     case ARAWMATIC_CMD_DISCARD_BATCH:
@@ -1012,6 +1014,7 @@ static void handle_remote_cloud_command(void)
         app_state_set_preflight(5U, ARAWMATIC_PREFLIGHT_ALL_MASK);
         demo_simulator_set_mode(ARAWMATIC_MODE_IDLE);
         nav_to(SCREEN_ID_P2_01_HOME);
+        refresh_active_telemetry_ui();
         cloud_sync_notify_state_changed();
         break;
     case ARAWMATIC_CMD_DEMO_EVENT:

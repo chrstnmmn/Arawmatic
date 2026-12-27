@@ -25,7 +25,6 @@ import {
   type WorkerRuntimeEnv,
 } from "./security";
 import {
-  buildDeviceStatePayload,
   getSettings,
   ingestTelemetry,
   insertAlertByType,
@@ -184,8 +183,7 @@ app.get("/state", async (c) => {
   if (!(await requireClient(c))) {
     return c.json({ error: "unauthorized" }, 401);
   }
-  const { devices } = await getHubStub(c.env).getConnectionCounts();
-  const payload = await buildDeviceStatePayload(c.env, devices > 0);
+  const payload = await getHubStub(c.env).getLiveState();
   return c.json(payload);
 });
 
@@ -235,28 +233,41 @@ app.post("/command", async (c) => {
   const stub = getHubStub(c.env);
   const { devices } = await stub.getConnectionCounts();
   const deviceConnected = devices > 0;
-  const queued = await queueCommand(c.env, cmdType, deviceConnected);
 
-  let wsDelivered = 0;
-  if (!queued.simulated) {
+  if (deviceConnected) {
+    const cmdId = crypto.randomUUID();
+    const cmdName = COMMAND_NAMES[cmdType];
+    const nowSec = Math.floor(Date.now() / 1000);
     const pushed = await stub.pushCommand({
-      id: queued.id,
-      cmd_type: queued.cmdType,
-      cmd_name: queued.cmdName,
-      created_at: queued.createdAt,
+      id: cmdId,
+      cmd_type: cmdType,
+      cmd_name: cmdName,
+      created_at: nowSec,
     });
-    wsDelivered = pushed.delivered;
-  } else {
+    c.executionCtx.waitUntil(
+      queueCommand(c.env, cmdType, true, cmdId).then(() => stub.invalidateAndBroadcast())
+    );
+    return c.json({
+      ok: true,
+      id: cmdId,
+      cmdName,
+      simulated: false,
+      wsDelivered: pushed.delivered,
+    });
+  }
+
+  const queued = await queueCommand(c.env, cmdType, false);
+  if (queued.simulated) {
     c.executionCtx.waitUntil(stub.ensureDemoTicker());
   }
-  c.executionCtx.waitUntil(stub.broadcastState());
+  c.executionCtx.waitUntil(stub.invalidateAndBroadcast());
 
   return c.json({
     ok: true,
     id: queued.id,
     cmdName: queued.cmdName,
     simulated: queued.simulated,
-    wsDelivered,
+    wsDelivered: 0,
   });
 });
 
@@ -275,7 +286,7 @@ app.post("/alert", async (c) => {
   const alertType = (body.alert_type ?? AlertType.FAULT) as AlertTypeValue;
   const val = typeof body.value_c === "number" ? body.value_c : null;
   const { id } = await insertAlertByType(c.env, alertType, val, body.detail);
-  c.executionCtx.waitUntil(getHubStub(c.env).broadcastState());
+  c.executionCtx.waitUntil(getHubStub(c.env).invalidateAndBroadcast());
   return c.json({ ok: true, id });
 });
 
@@ -286,7 +297,7 @@ app.post("/alerts/ack", async (c) => {
   await c.env.DB.prepare("UPDATE alerts_log SET acknowledged = 1 WHERE unit_id = ?")
     .bind(c.env.UNIT_ID)
     .run();
-  c.executionCtx.waitUntil(getHubStub(c.env).broadcastState());
+  c.executionCtx.waitUntil(getHubStub(c.env).invalidateAndBroadcast());
   return c.json({ ok: true });
 });
 
@@ -454,7 +465,7 @@ app.post("/push/test", async (c) => {
     url: "/#settings",
     tag: "arawmatic-test",
   });
-  c.executionCtx.waitUntil(getHubStub(c.env).broadcastState());
+  c.executionCtx.waitUntil(getHubStub(c.env).invalidateAndBroadcast());
   return c.json({ ok: true, id, delivery });
 });
 
@@ -503,7 +514,7 @@ app.put("/settings", async (c) => {
     .bind(c.env.UNIT_ID, pushEnabled ? 1 : 0, emailEnabled ? 1 : 0, backupEmail, language, now)
     .run();
 
-  c.executionCtx.waitUntil(getHubStub(c.env).broadcastState());
+  c.executionCtx.waitUntil(getHubStub(c.env).invalidateAndBroadcast());
   return c.json({
     ok: true,
     settings: { pushEnabled, emailEnabled, backupEmail, language, updatedAt: now },
@@ -653,7 +664,7 @@ app.post("/demo/trigger", async (c) => {
     c.executionCtx.waitUntil(recordAndFanOutAlert(c.env, s.alert));
   }
   await stub.setStandaloneDemo(!deviceConnected && scenario !== "offline" && scenario !== "exit");
-  c.executionCtx.waitUntil(stub.broadcastState());
+  c.executionCtx.waitUntil(stub.invalidateAndBroadcast());
   if (!deviceConnected && scenario !== "offline" && scenario !== "exit") {
     c.executionCtx.waitUntil(stub.ensureDemoTicker());
   }
