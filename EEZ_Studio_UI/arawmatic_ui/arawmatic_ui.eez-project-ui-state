@@ -1,6 +1,6 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[arawmatic_ui.eez-project]:/userPages/13",
+    "selectedUserPageObject": "[arawmatic_ui.eez-project]:/userPages/11",
     "subnavigationSelectedItems": {},
     "projectExplorerSelectedGroup": "PAGES",
     "propertiesDialogOpened": false
@@ -217,11 +217,11 @@
               "children": [
                 {
                   "type": "tab",
-                  "id": "#2d464c65-d424-438b-b6c1-34b19b9d705b",
-                  "name": "p2_12b_wifi_password",
+                  "id": "#e9d0474a-67b1-4fc1-b0e0-f2b824db1cb5",
+                  "name": "p2_11_settings",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[arawmatic_ui.eez-project]:/userPages/13",
+                    "objectPath": "[arawmatic_ui.eez-project]:/userPages/11",
                     "permanent": false
                   },
                   "icon": "svg:page"
@@ -1102,10 +1102,10 @@
       },
       "transform": {
         "translate": {
-          "x": -479.9140625,
-          "y": -281.19964599609375
+          "x": -316.1900939941406,
+          "y": -185.26763319969177
         },
-        "scale": 0.9373321533203125
+        "scale": 0.6175587773323059
       },
       "timeline": {
         "isEditorActive": false,
@@ -1122,7 +1122,7 @@
           "x": -479.9140625,
           "y": -281.19964599609375
         },
-        "scale": 0.9373321533203125
+        "scale": 0.6175587773323059
       },
       "timeline": {
         "isEditorActive": false,
@@ -1136,10 +1136,10 @@
       "selectionBack": {},
       "transform": {
         "translate": {
-          "x": -479.9140625,
-          "y": -281.19964599609375
+          "x": -317.82421875,
+          "y": -186.22512817382812
         },
-        "scale": 0.9373321533203125
+        "scale": 0.6175587773323059
       },
       "timeline": {
         "isEditorActive": false,
@@ -1156,7 +1156,7 @@
           "x": -479.9140625,
           "y": -281.19964599609375
         },
-        "scale": 0.9373321533203125
+        "scale": 0.6175587773323059
       },
       "timeline": {
         "isEditorActive": false,
@@ -1167,7 +1167,13 @@
     },
     "[arawmatic_ui.eez-project]:/userPages/4[flow-state]": {
       "selectionFront": {},
-      "selectionBack": {},
+      "selectionBack": {
+        "0": {
+          "2": {
+            "3": {}
+          }
+        }
+      },
       "transform": {
         "translate": {
           "x": -479.9140625,
@@ -1289,10 +1295,10 @@
       "selectionBack": {},
       "transform": {
         "translate": {
-          "x": -479.9140625,
-          "y": -281.19964599609375
+          "x": -316.1900939941406,
+          "y": -185.26763319969177
         },
-        "scale": 0.9373321533203125
+        "scale": 0.6175587773323059
       },
       "timeline": {
         "isEditorActive": false,
@@ -1306,10 +1312,10 @@
       "selectionBack": {},
       "transform": {
         "translate": {
-          "x": -479.9140625,
-          "y": -281.19964599609375
+          "x": -316.1900939941406,
+          "y": -185.26763319969177
         },
-        "scale": 0.9373321533203125
+        "scale": 0.6175587773323059
       },
       "timeline": {
         "isEditorActive": false,
@@ -1330,7 +1336,24 @@
           "x": -479.9140625,
           "y": -281.19964599609375
         },
-        "scale": 0.9373321533203125
+        "scale": 0.6175587773323059
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[arawmatic_ui.eez-project]:/userPages/14[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -320.3332824707031,
+          "y": -223.33334827423073
+        },
+        "scale": 0.6175587773323059
       },
       "timeline": {
         "isEditorActive": false,
@@ -1352,6 +1375,6 @@
   "lvglExpandedPropertiesGroup": [],
   "showInactiveFlowsInDebugger": true,
   "globalFlowZoom": true,
-  "flowZoom": 0.9373321533203125,
+  "flowZoom": 0.6175587773323059,
   "implementationLanguage": "C"
 }
