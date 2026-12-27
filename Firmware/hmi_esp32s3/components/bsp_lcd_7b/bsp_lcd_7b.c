@@ -61,6 +61,8 @@ static i2c_master_dev_handle_t s_exp_dev = NULL;
 static SemaphoreHandle_t       s_exp_mutex = NULL;
 static uint8_t                 s_exp_out = 0xDF; /* IO5=0 (keep USB active), others high */
 static bool                    s_expander_ok = false;
+static uint8_t                 s_last_bl_pct = 100U;
+static bool                    s_bl_on = true;
 
 static esp_lcd_panel_handle_t  s_panel_handle = NULL;
 static esp_lcd_touch_handle_t  s_tp_handle = NULL;
@@ -316,27 +318,48 @@ esp_err_t bsp_lcd_7b_set_backlight(uint8_t percent)
     if (!s_expander_ok || s_exp_mutex == NULL || s_exp_dev == NULL) {
         return ESP_ERR_INVALID_STATE;
     }
-    if (percent > 100) {
-        percent = 100;
+    if (percent > 100U) {
+        percent = 100U;
+    }
+    /* Floor non-zero brightness at 30% so AP3032 boost driver never enters burst/throbbing mode */
+    if (percent > 0U && percent < 30U) {
+        percent = 30U;
     }
 
-    esp_err_t err;
+    esp_err_t err = ESP_OK;
     xSemaphoreTake(s_exp_mutex, portMAX_DELAY);
-    if (percent == 0) {
-        s_exp_out &= (uint8_t)(~(1U << EXP_PIN_LCD_BL));
-        err = exp_write_reg(EXP_REG_OUT, s_exp_out);
-        ESP_LOGI(TAG, "Backlight OFF (IO2=0)");
-    } else {
-        s_exp_out |= (uint8_t)(1U << EXP_PIN_LCD_BL);
-        err = exp_write_reg(EXP_REG_OUT, s_exp_out);
-        if (err == ESP_OK) {
-            /* Active-low inverted PWM: 100% brightness -> 0; cap inv at 97 so AP3032 stays awake */
-            uint8_t inv = (uint8_t)(100U - percent);
-            if (inv > 97U) {
-                inv = 97U;
+    if (percent == s_last_bl_pct) {
+        xSemaphoreGive(s_exp_mutex);
+        return ESP_OK;
+    }
+
+    if (percent == 0U) {
+        if (s_bl_on) {
+            s_exp_out &= (uint8_t)(~(1U << EXP_PIN_LCD_BL));
+            err = exp_write_reg(EXP_REG_OUT, s_exp_out);
+            if (err == ESP_OK) {
+                s_bl_on = false;
+                s_last_bl_pct = 0U;
             }
+            ESP_LOGI(TAG, "Backlight OFF (IO2=0)");
+        }
+    } else {
+        /* Only touch EXP_REG_OUT when toggling OFF -> ON to avoid CH32V003 latch glitches */
+        if (!s_bl_on) {
+            s_exp_out |= (uint8_t)(1U << EXP_PIN_LCD_BL);
+            err = exp_write_reg(EXP_REG_OUT, s_exp_out);
+            if (err == ESP_OK) {
+                s_bl_on = true;
+            }
+        }
+        if (err == ESP_OK) {
+            /* Active-low inverted PWM: 100% -> 0x00 steady DC; 30% floor -> inv 70 */
+            uint8_t inv = (uint8_t)(100U - percent);
             uint8_t reg_val = (uint8_t)(((uint32_t)inv * 255U) / 100U);
             err = exp_write_reg(EXP_REG_PWM, reg_val);
+            if (err == ESP_OK) {
+                s_last_bl_pct = percent;
+            }
             ESP_LOGI(TAG, "Backlight set %u%% (PWM reg=0x%02X)", (unsigned)percent, (unsigned)reg_val);
         }
     }

@@ -26,7 +26,7 @@ Firmware/
 │       ├── wifi_manager.[ch]     # 2.4 GHz scan, connect, forget & MAC readout
 │       ├── uart_master.[ch]      # UART master link to ESP32-WROOM-32 (115200 bps)
 │       ├── demo_simulator.[ch]   # Built-in mock telemetry & fault injection
-│       └── cloud_sync.[ch]       # Transport-agnostic cloud interface (PWA / Blynk)
+│       └── cloud_sync.[ch]       # Cloud sync interface (Arawmatic Mobile PWA)
 └── ctrl_esp32/                   # Slave Control Board (ESP32-WROOM-32)
     ├── CMakeLists.txt
     ├── sdkconfig.defaults
@@ -80,4 +80,4 @@ With only the **ESP32-S3-Touch-LCD-7B** and **ESP32-WROOM-32** on hand:
 - `cloud_sync_send_alert()`
 - `cloud_sync_poll_command()`
 
-This lets the firmware work identically whether you later connect a **Custom PWA** (WebSocket / REST hosted on Vercel or Cloudflare — works on iOS Home Screen with Web Push) or **Blynk**.
+This lets the firmware connect cleanly to the **Arawmatic Mobile PWA** (Cloudflare Workers + D1 SQLite — works on iOS Home Screen & Android Chrome with Web Push).

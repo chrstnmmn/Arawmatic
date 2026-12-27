@@ -1,0 +1,417 @@
+import { useState } from "react";
+import type {
+  AlertSettings,
+  AppLanguage,
+  DemoScenario,
+  DeviceStatePayload,
+} from "../../shared/types";
+import { ActionButton } from "../components/ActionButton";
+import { LockIcon, QrIcon, ShareIcon } from "../components/BareIcons";
+import { OnOffPair } from "../components/OnOffPair";
+import { t } from "../i18n/strings";
+import {
+  ApiError,
+  sendTestAlert,
+  setStoredDemoToken,
+  verifyDemoPin,
+} from "../lib/api";
+import {
+  isIosDevice,
+  isStandalonePwa,
+  subscribeToWebPush,
+  unsubscribeFromWebPush,
+  type BeforeInstallPromptEvent,
+} from "../lib/pwa";
+
+interface SettingsScreenProps {
+  state: DeviceStatePayload;
+  language: AppLanguage;
+  demoUnlocked: boolean;
+  installPrompt: BeforeInstallPromptEvent | null;
+  onUpdateSettings: (patch: Partial<AlertSettings>) => Promise<void>;
+  onDemoUnlocked: (demoToken: string) => void;
+  onDemoScenario: (scenario: DemoScenario) => Promise<void>;
+  onUnpair: () => void;
+  onInstallClick: () => void;
+}
+
+const DEMO_BUTTONS: { id: DemoScenario; label: string }[] = [
+  { id: "idle", label: "Idle" },
+  { id: "preflight", label: "Pre-Flight" },
+  { id: "sun_baking", label: "Sun-Baking" },
+  { id: "hotspot", label: "Hotspot 41.2°C" },
+  { id: "aeration", label: "Aeration" },
+  { id: "complete", label: "Complete" },
+  { id: "cooldown", label: "Cooldown" },
+  { id: "fault", label: "Fault" },
+  { id: "recovery", label: "Recovery" },
+  { id: "offline", label: "Offline" },
+];
+
+export function SettingsScreen({
+  state,
+  language,
+  demoUnlocked,
+  installPrompt,
+  onUpdateSettings,
+  onDemoUnlocked,
+  onDemoScenario,
+  onUnpair,
+  onInstallClick,
+}: SettingsScreenProps) {
+  const s = t(language);
+  const [emailInput, setEmailInput] = useState(state.settings.backupEmail);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [pinValue, setPinValue] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [showInstallTip, setShowInstallTip] = useState(false);
+
+  const isIosBrowser = isIosDevice() && !isStandalonePwa();
+
+  const handlePushToggle = async (next: "on" | "off") => {
+    setFeedback(null);
+    if (next === "on") {
+      const subRes = await subscribeToWebPush();
+      await onUpdateSettings({ pushEnabled: true });
+      if (subRes.ok) {
+        setFeedback(s.settingsPushEnabledMsg);
+      } else if (subRes.reason === "unsupported" && isIosBrowser) {
+        setFeedback(s.settingsPushIosHint);
+      }
+    } else {
+      await unsubscribeFromWebPush();
+      await onUpdateSettings({ pushEnabled: false });
+    }
+  };
+
+  const handleTestAlert = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await sendTestAlert();
+      const parts = [
+        `Push: ${res.delivery.pushResult.delivered}/${res.delivery.pushResult.attempted}`,
+      ];
+      if (res.delivery.emailResult.sent) {
+        parts.push(`Email: sent (${res.delivery.emailResult.provider})`);
+      }
+      setFeedback(`Test alert logged (${parts.join(" • ")}).`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveEmail = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await onUpdateSettings({ backupEmail: emailInput.trim() });
+      setFeedback(s.settingsEmailSaved);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setPinError(null);
+    try {
+      const res = await verifyDemoPin(pinValue.trim());
+      setStoredDemoToken(res.demoToken);
+      setPinModalOpen(false);
+      setPinValue("");
+      onDemoUnlocked(res.demoToken);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setPinError(s.demoPinWrong);
+      } else {
+        setPinError(s.pairError);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main className="app-main">
+      {feedback && (
+        <div className="banner banner--info" role="status">
+          <span className="banner-sub" style={{ color: "var(--tx-primary)" }}>
+            {feedback}
+          </span>
+        </div>
+      )}
+
+      {/* Push Alerts — Rectangular ON | OFF */}
+      <section className="panel">
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <div style={{ flex: 1 }}>
+            <h2 className="section-title">{s.settingsPushTitle}</h2>
+            <p className="small-dim">{s.settingsPushSub}</p>
+          </div>
+          <OnOffPair<"on" | "off">
+            inline
+            value={state.settings.pushEnabled ? "on" : "off"}
+            leftValue="on"
+            leftLabel={s.settingsOn}
+            rightValue="off"
+            rightLabel={s.settingsOff}
+            onChange={handlePushToggle}
+          />
+        </div>
+
+        {isIosBrowser && <p className="small-dim">{s.settingsPushIosHint}</p>}
+
+        <ActionButton
+          variant="secondary"
+          compact
+          title={s.settingsPushTest}
+          disabled={busy}
+          onClick={handleTestAlert}
+        />
+      </section>
+
+      {/* Backup Email — Rectangular ON | OFF */}
+      <section className="panel">
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <div style={{ flex: 1 }}>
+            <h2 className="section-title">{s.settingsEmailTitle}</h2>
+            <p className="small-dim">{s.settingsEmailSub}</p>
+          </div>
+          <OnOffPair<"on" | "off">
+            inline
+            value={state.settings.emailEnabled ? "on" : "off"}
+            leftValue="on"
+            leftLabel={s.settingsOn}
+            rightValue="off"
+            rightLabel={s.settingsOff}
+            onChange={(next) => onUpdateSettings({ emailEnabled: next === "on" })}
+          />
+        </div>
+
+        <input
+          className="input"
+          type="email"
+          placeholder={s.settingsEmailPlaceholder}
+          value={emailInput}
+          onChange={(e) => setEmailInput(e.target.value)}
+        />
+        <ActionButton
+          variant="secondary"
+          compact
+          title={s.settingsEmailSave}
+          disabled={busy}
+          onClick={handleSaveEmail}
+        />
+        <p
+          className="small-dim"
+          style={{
+            color: state.emailProviderConfigured ? "var(--sig-ok)" : "var(--tx-muted)",
+          }}
+        >
+          {state.emailProviderConfigured ? s.settingsEmailReady : s.settingsEmailNotReady}
+        </p>
+      </section>
+
+      {/* Language — Rectangular ENGLISH | TAGALOG-ENGLISH */}
+      <section className="panel">
+        <div>
+          <h2 className="section-title">{s.settingsLangTitle}</h2>
+          <p className="small-dim">{s.settingsLangSub}</p>
+        </div>
+        <OnOffPair<AppLanguage>
+          value={language}
+          leftValue="en"
+          leftLabel={s.settingsLangEn}
+          rightValue="tl_en"
+          rightLabel={s.settingsLangTl}
+          onChange={(next) => onUpdateSettings({ language: next })}
+        />
+      </section>
+
+      {/* Paired Unit */}
+      <section className="panel">
+        <div className="phase-header">
+          <QrIcon size={22} color="var(--tx-secondary)" />
+          <div className="phase-header-text">
+            <h2 className="section-title">{s.settingsUnitTitle}</h2>
+            <p className="small-dim">
+              {state.unitName} — {state.farmName}
+            </p>
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <ActionButton
+            variant="secondary"
+            compact
+            title={s.settingsInstallBtn}
+            onClick={() => {
+              if (installPrompt) onInstallClick();
+              else setShowInstallTip((v) => !v);
+            }}
+          />
+          <ActionButton
+            variant="secondary"
+            compact
+            title={s.settingsUnpairBtn}
+            onClick={onUnpair}
+          />
+        </div>
+
+        {showInstallTip && (
+          <div className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <ShareIcon size={18} color="var(--tx-secondary)" />
+            <span className="small-dim">
+              {isIosDevice()
+                ? s.installIosStep
+                : installPrompt
+                  ? s.installAndroidStep
+                  : s.installAndroidMenuStep}
+            </span>
+          </div>
+        )}
+      </section>
+
+      {/* Service / Defense Demo Mode (PIN Locked — switches to AMBER with dark ink when active!) */}
+      <section
+        className="panel"
+        style={
+          demoUnlocked
+            ? { backgroundColor: "var(--btn-amber)", color: "var(--tx-inverse)" }
+            : undefined
+        }
+      >
+        <div className="phase-header">
+          <LockIcon
+            size={22}
+            color={demoUnlocked ? "var(--tx-inverse)" : "var(--tx-secondary)"}
+          />
+          <div className="phase-header-text">
+            <h2
+              className="section-title"
+              style={demoUnlocked ? { color: "var(--tx-inverse)" } : undefined}
+            >
+              {s.demoCardTitle}
+            </h2>
+            <p
+              className="small-dim"
+              style={demoUnlocked ? { color: "var(--tx-inverse-sub)" } : undefined}
+            >
+              {demoUnlocked ? s.demoCardSubActive : s.demoCardSubLocked}
+            </p>
+          </div>
+        </div>
+
+        {!demoUnlocked ? (
+          <ActionButton
+            variant="secondary"
+            compact
+            title={s.demoUnlockBtn}
+            onClick={() => {
+              setPinError(null);
+              setPinValue("");
+              setPinModalOpen(true);
+            }}
+          />
+        ) : (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              {DEMO_BUTTONS.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => onDemoScenario(b.id)}
+                  style={{
+                    minHeight: 40,
+                    padding: "8px 10px",
+                    borderRadius: "var(--r-sm)",
+                    backgroundColor: "rgba(11, 13, 16, 0.14)",
+                    color: "var(--tx-inverse)",
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  {b.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => onDemoScenario("exit")}
+              style={{
+                minHeight: 44,
+                borderRadius: "var(--r-btn)",
+                backgroundColor: "var(--tx-inverse)",
+                color: "var(--tx-primary)",
+                fontSize: 13,
+                fontWeight: 700,
+              }}
+            >
+              {s.demoExitBtn}
+            </button>
+          </>
+        )}
+      </section>
+
+      {/* Demo Mode PIN Modal (PIN is ONLY here, never on Start/Stop!) */}
+      {pinModalOpen && (
+        <div
+          className="modal-backdrop modal-backdrop--center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="demo-pin-title"
+          onClick={() => setPinModalOpen(false)}
+        >
+          <form
+            className="modal-card"
+            onSubmit={handlePinSubmit}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="phase-header">
+              <LockIcon size={22} color="var(--sig-amber)" />
+              <h2 id="demo-pin-title" className="phase-title">
+                {s.demoPinModalTitle}
+              </h2>
+            </div>
+            <p className="muted-text">{s.demoPinModalSub}</p>
+            <input
+              className="input"
+              type="password"
+              inputMode="numeric"
+              autoFocus
+              placeholder={s.demoPinPlaceholder}
+              value={pinValue}
+              onChange={(e) => setPinValue(e.target.value)}
+            />
+            {pinError && (
+              <div className="banner banner--danger" role="alert">
+                <span className="banner-sub" style={{ color: "#f6d5d2" }}>
+                  {pinError}
+                </span>
+              </div>
+            )}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <ActionButton
+                variant="secondary"
+                compact
+                title={s.demoPinCancel}
+                onClick={() => setPinModalOpen(false)}
+              />
+              <ActionButton
+                type="submit"
+                variant="amber"
+                compact
+                title={s.demoPinConfirm}
+                disabled={busy || !pinValue.trim()}
+              />
+            </div>
+          </form>
+        </div>
+      )}
+    </main>
+  );
+}

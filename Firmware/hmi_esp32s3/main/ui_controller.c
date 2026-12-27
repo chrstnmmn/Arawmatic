@@ -4,6 +4,7 @@
 #include <string.h>
 #include "app_state.h"
 #include "bsp_lcd_7b.h"
+#include "cloud_sync.h"
 #include "demo_simulator.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -23,8 +24,8 @@ static const char *TAG = "ui_controller";
 #define TELEMETRY_UI_US      (500000LL)   /* 2 Hz live label check (dirty-only) */
 #define THERMAL_HOME_US      (1500000LL)  /* 0.67 Hz thermal update on Home */
 #define THERMAL_ACTIVE_US    (1000000LL)  /* 1 Hz thermal update on active screens */
-#define AUTO_DIM_TIMEOUT_MS  (120000U)    /* 2 min idle auto-dim */
-#define AUTO_DIM_PCT         (20U)
+#define AUTO_DIM_TIMEOUT_MS  (300000U)    /* 5 min idle auto-dim */
+#define AUTO_DIM_PCT         (40U)        /* Safe flicker-free AP3032 floor */
 
 static enum ScreensEnum s_active_screen = SCREEN_ID_P2_01_HOME;
 static enum ScreensEnum s_return_screen = SCREEN_ID_P2_01_HOME;
@@ -72,12 +73,16 @@ static uint32_t        s_last_wifi_state_gen = UINT32_MAX;
 static uint32_t        s_last_wifi_scan_gen = UINT32_MAX;
 
 /* Auto-dim & refresh timers */
-static bool     s_is_dimmed = false;
-static int64_t  s_last_ui_refresh_us = 0;
-static int64_t  s_last_thermal_us = 0;
-static int64_t  s_last_heartbeat_us = 0;
-static uint32_t s_lock_timeouts = 0;
-static float    s_thermal_frame[ARAWMATIC_THERMAL_POINTS];
+static bool             s_is_dimmed = false;
+static lv_obj_t        *s_dim_wake_overlay = NULL;
+static lv_obj_t        *s_qr_widget = NULL;
+static arawmatic_mode_t s_prev_alert_mode = ARAWMATIC_MODE_IDLE;
+static int64_t          s_last_sync_ui_us = 0;
+static int64_t          s_last_ui_refresh_us = 0;
+static int64_t          s_last_thermal_us = 0;
+static int64_t          s_last_heartbeat_us = 0;
+static uint32_t         s_lock_timeouts = 0;
+static float            s_thermal_frame[ARAWMATIC_THERMAL_POINTS];
 
 static lv_obj_t *get_screen_obj(enum ScreensEnum screen_id)
 {
@@ -96,6 +101,7 @@ static lv_obj_t *get_screen_obj(enum ScreensEnum screen_id)
     case SCREEN_ID_P2_11_SETTINGS:       return objects.p2_11_settings;
     case SCREEN_ID_P2_12_WIFI_SETUP:     return objects.p2_12_wifi_setup;
     case SCREEN_ID_P2_12B_WIFI_PASSWORD: return objects.p2_12b_wifi_password;
+    case SCREEN_ID_P2_12C_PAIR_QR:       return objects.p2_12c_pair_qr;
     default:                             return objects.p2_01_home;
     }
 }
@@ -220,7 +226,7 @@ static void set_toggle_btn_pair(lv_obj_t *on_btn, lv_obj_t *off_btn, bool first_
 
 static void apply_brightness(uint8_t pct, bool update_slider)
 {
-    if (pct < 10U) pct = 10U;
+    if (pct < 30U) pct = 30U;
     if (pct > 100U) pct = 100U;
 
     app_state_t st;
@@ -229,6 +235,9 @@ static void apply_brightness(uint8_t pct, bool update_slider)
     app_state_set_settings(&st.settings);
 
     s_is_dimmed = false;
+    if (s_dim_wake_overlay != NULL) {
+        lv_obj_add_flag(s_dim_wake_overlay, LV_OBJ_FLAG_HIDDEN);
+    }
     (void)bsp_lcd_7b_set_backlight(pct);
 
     if (update_slider && objects.slider_11_brightness != NULL) {
@@ -698,7 +707,7 @@ static void on_bright_step(lv_event_t *e)
     app_state_t st;
     app_state_get(&st);
     int next = (int)st.settings.brightness_pct + delta;
-    if (next < 10) next = 10;
+    if (next < 30) next = 30;
     if (next > 100) next = 100;
     apply_brightness((uint8_t)next, true);
 }
@@ -711,6 +720,115 @@ static void on_autodim_toggle(lv_event_t *e)
     st.settings.auto_dim_enabled = enabled;
     app_state_set_settings(&st.settings);
     set_toggle_btn_pair(objects.btn_11_dim_on, objects.btn_11_dim_off, enabled);
+}
+
+static void on_dim_wake(lv_event_t *e)
+{
+    (void)e;
+    if (s_dim_wake_overlay != NULL) {
+        lv_obj_add_flag(s_dim_wake_overlay, LV_OBJ_FLAG_HIDDEN);
+    }
+    s_is_dimmed = false;
+    app_state_t st;
+    app_state_get(&st);
+    (void)bsp_lcd_7b_set_backlight(st.settings.brightness_pct);
+    lv_disp_trig_activity(NULL);
+}
+
+static void on_open_pair_qr(lv_event_t *e)
+{
+    (void)e;
+    nav_to(SCREEN_ID_P2_12C_PAIR_QR);
+}
+
+static void on_pair_qr_back(lv_event_t *e)
+{
+    (void)e;
+    nav_to(SCREEN_ID_P2_11_SETTINGS);
+}
+
+static void on_pair_qr_wifi(lv_event_t *e)
+{
+    (void)e;
+    (void)wifi_manager_scan();
+    nav_to(SCREEN_ID_P2_12_WIFI_SETUP);
+}
+
+static void refresh_cloud_sync_labels(const app_state_t *st)
+{
+    bool synced = false;
+    uint32_t age_sec = 0;
+    cloud_sync_get_status(&synced, &age_sec);
+
+    char buf[72];
+    uint32_t dot_col = theme_colors[active_theme_index][22];
+    const char *txt = "Arawmatic App: Waiting for Wi-Fi";
+
+    if (st->wifi_connected) {
+        if (synced) {
+            dot_col = theme_colors[active_theme_index][28];
+            if (age_sec < 60U) {
+                snprintf(buf, sizeof(buf), "Arawmatic App: Synced (%lus ago)", (unsigned long)age_sec);
+            } else {
+                snprintf(buf, sizeof(buf), "Arawmatic App: Synced (%lum ago)", (unsigned long)(age_sec / 60U));
+            }
+            txt = buf;
+        } else {
+            dot_col = theme_colors[active_theme_index][26];
+            txt = "Arawmatic App: Connecting...";
+        }
+    }
+
+    if (objects.dot_12c_sync != NULL) {
+        lv_obj_set_style_bg_color(objects.dot_12c_sync, lv_color_hex(dot_col),
+                                  LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    set_label_if_changed(objects.lbl_12c_sync_state, txt);
+    if (st->wifi_connected && objects.lbl_12_conn_sync != NULL) {
+        set_label_if_changed(objects.lbl_12_conn_sync, txt);
+    }
+}
+
+static void handle_remote_cloud_command(void)
+{
+    arawmatic_cmd_t cmd;
+    if (cloud_sync_poll_command(&cmd) != ESP_OK) {
+        return;
+    }
+
+    ESP_LOGI(TAG, "Executing remote command from app: type=%d", (int)cmd.cmd_type);
+    switch ((arawmatic_cmd_type_t)cmd.cmd_type) {
+    case ARAWMATIC_CMD_START_BATCH:
+    case ARAWMATIC_CMD_RETRY_CHECK:
+        demo_simulator_set_mode(ARAWMATIC_MODE_PREFLIGHT);
+        s_preflight_running = true;
+        s_preflight_step = 0;
+        s_preflight_last_us = esp_timer_get_time();
+        update_preflight_step_visuals(0);
+        nav_to(SCREEN_ID_P2_02_PREFLIGHT);
+        cloud_sync_notify_state_changed();
+        break;
+    case ARAWMATIC_CMD_STOP_BATCH:
+        s_preflight_running = false;
+        demo_simulator_set_mode(ARAWMATIC_MODE_MANUAL_COOLDOWN);
+        nav_to(SCREEN_ID_P2_09B_COOLDOWN);
+        cloud_sync_notify_state_changed();
+        break;
+    case ARAWMATIC_CMD_RESUME_BATCH:
+        s_preflight_running = false;
+        demo_simulator_set_mode(ARAWMATIC_MODE_SUN_BAKING);
+        nav_to(SCREEN_ID_P2_03_SUN_BAKING);
+        cloud_sync_notify_state_changed();
+        break;
+    case ARAWMATIC_CMD_DISCARD_BATCH:
+        s_preflight_running = false;
+        demo_simulator_set_mode(ARAWMATIC_MODE_IDLE);
+        nav_to(SCREEN_ID_P2_01_HOME);
+        cloud_sync_notify_state_changed();
+        break;
+    default:
+        break;
+    }
 }
 
 static void on_lang_toggle(lv_event_t *e)
@@ -888,7 +1006,7 @@ static void refresh_wifi_status_ui(const app_state_t *st)
         state_txt = "Connected";
         snprintf(buf, sizeof(buf), "Network: %s", st->wifi_ssid);
         net_txt = buf;
-        sync_txt = "Wi-Fi Online - Ready for cloud sync";
+        sync_txt = "Arawmatic App: Ready to sync";
     } else if (st->wifi_state == APP_WIFI_CONNECTING) {
         dot_col = theme_colors[active_theme_index][26];
         state_txt = "Connecting...";
@@ -1321,8 +1439,8 @@ esp_err_t ui_controller_init(void)
     /* 11 Settings */
     bind_click(objects.btn_11_back, on_back_return, NULL);
     if (objects.slider_11_brightness != NULL) {
-        lv_slider_set_range(objects.slider_11_brightness, 10, 100);
-        lv_slider_set_value(objects.slider_11_brightness, 80, LV_ANIM_OFF);
+        lv_slider_set_range(objects.slider_11_brightness, 30, 100);
+        lv_slider_set_value(objects.slider_11_brightness, 100, LV_ANIM_OFF);
         lv_obj_add_event_cb(objects.slider_11_brightness, on_bright_slider,
                             LV_EVENT_VALUE_CHANGED, NULL);
     }
@@ -1333,7 +1451,52 @@ esp_err_t ui_controller_init(void)
     bind_click(objects.btn_11_lang_en, on_lang_toggle, (void *)1);
     bind_click(objects.btn_11_lang_tl, on_lang_toggle, (void *)0);
     bind_click(objects.btn_11_wifi_setup, on_open_wifi_setup, NULL);
+    bind_click(objects.btn_11_pair_qr, on_open_pair_qr, NULL);
     bind_click(objects.btn_11_demo, on_demo_toggle, NULL);
+
+    /* 12c Pair Mobile App (QR) */
+    bind_click(objects.btn_12c_back, on_pair_qr_back, NULL);
+    bind_click(objects.btn_12c_wifi, on_pair_qr_wifi, NULL);
+#if LV_USE_QRCODE
+    if (objects.panel_12c_qr_box != NULL) {
+        const char *base_url = cloud_sync_get_base_url();
+        const char *pair_tok = cloud_sync_get_pairing_token();
+        char qr_url[192];
+        if (pair_tok != NULL && pair_tok[0] != '\0') {
+            snprintf(qr_url, sizeof(qr_url), "%s/?token=%s", base_url, pair_tok);
+        } else {
+            snprintf(qr_url, sizeof(qr_url), "%s", base_url);
+        }
+        s_qr_widget = lv_qrcode_create(objects.panel_12c_qr_box, 276,
+                                       lv_color_hex(0x0B0D10), lv_color_hex(0xECEFF4));
+        if (s_qr_widget != NULL) {
+            lv_qrcode_update(s_qr_widget, qr_url, strlen(qr_url));
+            lv_obj_center(s_qr_widget);
+        }
+        if (objects.lbl_12c_url != NULL) {
+            const char *host = strstr(base_url, "://");
+            lv_label_set_text(objects.lbl_12c_url, host ? (host + 3) : base_url);
+        }
+        if (objects.lbl_12c_token != NULL) {
+            char tok_buf[48];
+            snprintf(tok_buf, sizeof(tok_buf), "Pairing Code: %s",
+                     (pair_tok && pair_tok[0] != '\0') ? pair_tok : "Not configured");
+            lv_label_set_text(objects.lbl_12c_token, tok_buf);
+        }
+    }
+#endif
+
+    /* Invisible full-screen wake shield on top layer so tap-to-wake consumes the tap cleanly */
+    s_dim_wake_overlay = lv_obj_create(lv_layer_top());
+    if (s_dim_wake_overlay != NULL) {
+        lv_obj_set_size(s_dim_wake_overlay, BSP_LCD_7B_H_RES, BSP_LCD_7B_V_RES);
+        lv_obj_set_pos(s_dim_wake_overlay, 0, 0);
+        lv_obj_set_style_bg_opa(s_dim_wake_overlay, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(s_dim_wake_overlay, 0, 0);
+        lv_obj_set_style_pad_all(s_dim_wake_overlay, 0, 0);
+        lv_obj_add_flag(s_dim_wake_overlay, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_event_cb(s_dim_wake_overlay, on_dim_wake, LV_EVENT_PRESSED, NULL);
+    }
 
     /* 12 Wi-Fi Setup */
     init_wifi_rows_ui();
@@ -1382,7 +1545,7 @@ esp_err_t ui_controller_init(void)
     s_last_heartbeat_us = esp_timer_get_time();
     bsp_lcd_7b_unlock();
 
-    ESP_LOGI(TAG, "All 14 EEZ Studio LVGL 8.4 screens initialized and wired");
+    ESP_LOGI(TAG, "All 15 EEZ Studio LVGL 8.4 screens initialized and wired");
     return ESP_OK;
 }
 
@@ -1462,21 +1625,52 @@ void ui_controller_tick(void)
         refresh_wifi_scan_ui(&st);
     }
 
-    /* Idle auto-dim handling */
+    /* Execute any remote commands received from the Arawmatic Mobile PWA */
+    handle_remote_cloud_command();
+
+    /* Fire cloud alerts on safety/completion mode transitions */
+    if (st.telemetry.mode != s_prev_alert_mode) {
+        s_prev_alert_mode = st.telemetry.mode;
+        if (st.telemetry.mode == ARAWMATIC_MODE_CLOUD_REST && st.telemetry.thermal_max_c >= 40.0f) {
+            (void)cloud_sync_send_alert(CLOUD_ALERT_HOTSPOT, "Hotspot exceeded 40C");
+        } else if (st.telemetry.mode == ARAWMATIC_MODE_FAULT) {
+            (void)cloud_sync_send_alert(CLOUD_ALERT_FAULT, "Sensor fault detected");
+        } else if (st.telemetry.mode == ARAWMATIC_MODE_COMPLETE) {
+            (void)cloud_sync_send_alert(CLOUD_ALERT_BATCH_COMPLETE, "Drying batch complete");
+        }
+        cloud_sync_notify_state_changed();
+    }
+
+    /* Update live sync status labels every 2s */
+    if ((now_us - s_last_sync_ui_us) >= 2000000LL) {
+        s_last_sync_ui_us = now_us;
+        refresh_cloud_sync_labels(&st);
+    }
+
+    /* Idle auto-dim handling with tap-to-wake shield */
     uint32_t idle_ms = lv_disp_get_inactive_time(NULL);
     if (st.settings.auto_dim_enabled) {
         if (!s_is_dimmed && idle_ms >= AUTO_DIM_TIMEOUT_MS) {
             s_is_dimmed = true;
+            if (s_dim_wake_overlay != NULL) {
+                lv_obj_clear_flag(s_dim_wake_overlay, LV_OBJ_FLAG_HIDDEN);
+            }
             uint8_t dim_pct = (st.settings.brightness_pct > AUTO_DIM_PCT)
                                   ? AUTO_DIM_PCT
                                   : st.settings.brightness_pct;
             (void)bsp_lcd_7b_set_backlight(dim_pct);
-        } else if (s_is_dimmed && idle_ms < 1000U) {
+        } else if (s_is_dimmed && idle_ms < AUTO_DIM_TIMEOUT_MS) {
             s_is_dimmed = false;
+            if (s_dim_wake_overlay != NULL) {
+                lv_obj_add_flag(s_dim_wake_overlay, LV_OBJ_FLAG_HIDDEN);
+            }
             (void)bsp_lcd_7b_set_backlight(st.settings.brightness_pct);
         }
     } else if (s_is_dimmed) {
         s_is_dimmed = false;
+        if (s_dim_wake_overlay != NULL) {
+            lv_obj_add_flag(s_dim_wake_overlay, LV_OBJ_FLAG_HIDDEN);
+        }
         (void)bsp_lcd_7b_set_backlight(st.settings.brightness_pct);
     }
 

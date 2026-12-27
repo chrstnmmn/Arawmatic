@@ -1,31 +1,363 @@
 #include "cloud_sync.h"
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "app_state.h"
+#include "cJSON.h"
+#include "esp_crt_bundle.h"
+#include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+
+#if __has_include("cloud_secrets.h")
+#include "cloud_secrets.h"
+#endif
+
+#ifndef ARAWMATIC_CLOUD_BASE_URL
+#define ARAWMATIC_CLOUD_BASE_URL "https://arawmatic-app.digitalmavira.workers.dev"
+#endif
+#ifndef ARAWMATIC_DEVICE_API_KEY
+#define ARAWMATIC_DEVICE_API_KEY ""
+#endif
+#ifndef ARAWMATIC_PAIRING_TOKEN
+#define ARAWMATIC_PAIRING_TOKEN ""
+#endif
 
 static const char *TAG = "cloud_sync";
 
+#define CLOUD_SYNC_INTERVAL_MS   5000U
+#define CLOUD_SYNC_TIMEOUT_MS    8000
+#define CLOUD_RESP_MAX_BYTES     1024
+#define CLOUD_ALERT_QUEUE_MAX    4
+
+typedef struct {
+    cloud_alert_type_t type;
+    float              value_c;
+    char               detail[128];
+} queued_alert_t;
+
+static SemaphoreHandle_t s_lock = NULL;
+static TaskHandle_t      s_task = NULL;
+
+static bool              s_has_synced = false;
+static int64_t           s_last_sync_us = 0;
+
+static bool              s_has_pending_cmd = false;
+static arawmatic_cmd_t   s_pending_cmd;
+static char              s_ack_cmd_id[48] = "";
+
+static queued_alert_t    s_alert_queue[CLOUD_ALERT_QUEUE_MAX];
+static uint8_t           s_alert_head = 0;
+static uint8_t           s_alert_count = 0;
+
+static char              s_resp_buf[CLOUD_RESP_MAX_BYTES];
+static size_t            s_resp_len = 0;
+
+static esp_err_t http_event_handler(esp_http_client_event_t *evt)
+{
+    if (evt->event_id == HTTP_EVENT_ON_DATA && evt->data != NULL && evt->data_len > 0) {
+        size_t avail = sizeof(s_resp_buf) - 1U - s_resp_len;
+        size_t copy_len = (size_t)evt->data_len < avail ? (size_t)evt->data_len : avail;
+        if (copy_len > 0) {
+            memcpy(s_resp_buf + s_resp_len, evt->data, copy_len);
+            s_resp_len += copy_len;
+            s_resp_buf[s_resp_len] = '\0';
+        }
+    }
+    return ESP_OK;
+}
+
+static int perform_post_json(const char *path, const char *json_body, char *out_resp, size_t out_size)
+{
+    if (ARAWMATIC_DEVICE_API_KEY[0] == '\0') {
+        return -1;
+    }
+
+    char url[192];
+    snprintf(url, sizeof(url), "%s%s", ARAWMATIC_CLOUD_BASE_URL, path);
+
+    s_resp_len = 0;
+    s_resp_buf[0] = '\0';
+
+    esp_http_client_config_t cfg = {
+        .url = url,
+        .method = HTTP_METHOD_POST,
+        .timeout_ms = CLOUD_SYNC_TIMEOUT_MS,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .event_handler = http_event_handler,
+        .buffer_size = 1024,
+        .buffer_size_tx = 1024,
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&cfg);
+    if (client == NULL) {
+        return -1;
+    }
+
+    (void)esp_http_client_set_header(client, "Content-Type", "application/json");
+    (void)esp_http_client_set_header(client, "X-Device-Key", ARAWMATIC_DEVICE_API_KEY);
+    (void)esp_http_client_set_post_field(client, json_body, (int)strlen(json_body));
+
+    esp_err_t err = esp_http_client_perform(client);
+    int status = -1;
+    if (err == ESP_OK) {
+        status = esp_http_client_get_status_code(client);
+        if (out_resp != NULL && out_size > 0) {
+            strlcpy(out_resp, s_resp_buf, out_size);
+        }
+    } else {
+        ESP_LOGW(TAG, "HTTPS POST %s failed: %s", path, esp_err_to_name(err));
+    }
+
+    esp_http_client_cleanup(client);
+    return status;
+}
+
+static void flush_queued_alerts(void)
+{
+    for (;;) {
+        queued_alert_t item;
+        bool have = false;
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        if (s_alert_count > 0) {
+            item = s_alert_queue[s_alert_head];
+            s_alert_head = (uint8_t)((s_alert_head + 1U) % CLOUD_ALERT_QUEUE_MAX);
+            s_alert_count--;
+            have = true;
+        }
+        xSemaphoreGive(s_lock);
+        if (!have) {
+            break;
+        }
+
+        cJSON *root = cJSON_CreateObject();
+        if (root == NULL) {
+            break;
+        }
+        cJSON_AddNumberToObject(root, "alert_type", (int)item.type);
+        if (item.value_c > 0.1f) {
+            cJSON_AddNumberToObject(root, "value_c", item.value_c);
+        }
+        if (item.detail[0] != '\0') {
+            cJSON_AddStringToObject(root, "detail", item.detail);
+        }
+        char *body = cJSON_PrintUnformatted(root);
+        cJSON_Delete(root);
+        if (body != NULL) {
+            int status = perform_post_json("/api/alert", body, NULL, 0);
+            ESP_LOGI(TAG, "Alert POST type=%d status=%d", (int)item.type, status);
+            cJSON_free(body);
+        }
+    }
+}
+
+static void sync_telemetry_once(void)
+{
+    app_state_t st;
+    app_state_get(&st);
+    if (!st.wifi_connected) {
+        return;
+    }
+
+    char ack_id[48] = "";
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (s_ack_cmd_id[0] != '\0') {
+        strlcpy(ack_id, s_ack_cmd_id, sizeof(ack_id));
+    }
+    xSemaphoreGive(s_lock);
+
+    cJSON *root = cJSON_CreateObject();
+    if (root == NULL) {
+        return;
+    }
+    const arawmatic_telemetry_t *tel = &st.telemetry;
+    cJSON_AddNumberToObject(root, "mode", (int)tel->mode);
+    cJSON_AddNumberToObject(root, "actuator_bits", (int)tel->actuator_bits);
+    cJSON_AddNumberToObject(root, "fault_flags", (int)tel->fault_flags);
+    cJSON_AddNumberToObject(root, "batch_id", (int)(tel->batch_id > 0 ? tel->batch_id : 5));
+    cJSON_AddNumberToObject(root, "resting_cycles", (int)tel->resting_cycles);
+    cJSON_AddNumberToObject(root, "elapsed_sec", (double)tel->elapsed_sec);
+    cJSON_AddNumberToObject(root, "remaining_sec", (double)tel->remaining_sec);
+    cJSON_AddNumberToObject(root, "temp_c", tel->temp_c);
+    cJSON_AddNumberToObject(root, "humidity_rh", tel->humidity_rh);
+    cJSON_AddNumberToObject(root, "gas_res_ohm", tel->gas_res_ohm);
+    cJSON_AddNumberToObject(root, "moisture_pct", tel->moisture_pct);
+    cJSON_AddNumberToObject(root, "thermal_min_c", tel->thermal_min_c);
+    cJSON_AddNumberToObject(root, "thermal_avg_c", tel->thermal_avg_c);
+    cJSON_AddNumberToObject(root, "thermal_max_c", tel->thermal_max_c);
+    if (ack_id[0] != '\0') {
+        cJSON_AddStringToObject(root, "ack_command_id", ack_id);
+    }
+
+    char *body = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (body == NULL) {
+        return;
+    }
+
+    char resp[CLOUD_RESP_MAX_BYTES] = "";
+    int status = perform_post_json("/api/telemetry", body, resp, sizeof(resp));
+    cJSON_free(body);
+
+    if (status == 200) {
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_has_synced = true;
+        s_last_sync_us = esp_timer_get_time();
+        if (ack_id[0] != '\0' && strcmp(s_ack_cmd_id, ack_id) == 0) {
+            s_ack_cmd_id[0] = '\0';
+        }
+        xSemaphoreGive(s_lock);
+
+        cJSON *parsed = cJSON_Parse(resp);
+        if (parsed != NULL) {
+            cJSON *cmd_obj = cJSON_GetObjectItem(parsed, "command");
+            if (cJSON_IsObject(cmd_obj)) {
+                cJSON *id_item = cJSON_GetObjectItem(cmd_obj, "id");
+                cJSON *type_item = cJSON_GetObjectItem(cmd_obj, "cmd_type");
+                if (cJSON_IsString(id_item) && cJSON_IsNumber(type_item)) {
+                    xSemaphoreTake(s_lock, portMAX_DELAY);
+                    if (!s_has_pending_cmd && strcmp(s_ack_cmd_id, id_item->valuestring) != 0) {
+                        memset(&s_pending_cmd, 0, sizeof(s_pending_cmd));
+                        s_pending_cmd.cmd_type = (uint8_t)type_item->valueint;
+                        s_has_pending_cmd = true;
+                        strlcpy(s_ack_cmd_id, id_item->valuestring, sizeof(s_ack_cmd_id));
+                        ESP_LOGI(TAG, "Received remote command type=%d id=%s",
+                                 (int)s_pending_cmd.cmd_type, id_item->valuestring);
+                    }
+                    xSemaphoreGive(s_lock);
+                }
+            }
+            cJSON_Delete(parsed);
+        }
+    } else if (status > 0) {
+        ESP_LOGW(TAG, "Telemetry POST returned HTTP %d", status);
+    }
+
+    flush_queued_alerts();
+}
+
+static void cloud_sync_task(void *arg)
+{
+    (void)arg;
+    /* Let Wi-Fi settle briefly at boot before first TLS handshake */
+    vTaskDelay(pdMS_TO_TICKS(1500));
+
+    for (;;) {
+        sync_telemetry_once();
+        (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(CLOUD_SYNC_INTERVAL_MS));
+    }
+}
+
 esp_err_t cloud_sync_init(void)
 {
-    /* TODO(Mobile App Decision): Implement backend client for Custom PWA or Blynk. */
-    ESP_LOGI(TAG, "Cloud sync stub ready (transport TBD: Custom PWA / Blynk)");
+    if (s_lock == NULL) {
+        s_lock = xSemaphoreCreateMutex();
+        if (s_lock == NULL) {
+            return ESP_ERR_NO_MEM;
+        }
+    }
+
+    if (ARAWMATIC_DEVICE_API_KEY[0] == '\0') {
+        ESP_LOGW(TAG, "cloud_secrets.h missing or empty — cloud sync disabled");
+        return ESP_OK;
+    }
+
+    if (s_task == NULL) {
+        BaseType_t ok = xTaskCreatePinnedToCore(
+            cloud_sync_task, "cloud_sync", 6144, NULL, 4, &s_task, 0);
+        if (ok != pdPASS) {
+            ESP_LOGE(TAG, "Failed to create cloud_sync task");
+            return ESP_FAIL;
+        }
+    }
+
+    ESP_LOGI(TAG, "Live HTTPS cloud sync ready (%s)", ARAWMATIC_CLOUD_BASE_URL);
     return ESP_OK;
 }
 
 esp_err_t cloud_sync_publish_telemetry(const arawmatic_telemetry_t *telemetry)
 {
     (void)telemetry;
+    cloud_sync_notify_state_changed();
     return ESP_OK;
 }
 
 esp_err_t cloud_sync_send_alert(cloud_alert_type_t alert, const char *message)
 {
-    (void)alert;
-    (void)message;
+    if (s_lock == NULL || alert == CLOUD_ALERT_NONE) {
+        return ESP_OK;
+    }
+    app_state_t st;
+    app_state_get(&st);
+
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    uint8_t idx = (uint8_t)((s_alert_head + s_alert_count) % CLOUD_ALERT_QUEUE_MAX);
+    if (s_alert_count == CLOUD_ALERT_QUEUE_MAX) {
+        s_alert_head = (uint8_t)((s_alert_head + 1U) % CLOUD_ALERT_QUEUE_MAX);
+    } else {
+        s_alert_count++;
+    }
+    s_alert_queue[idx].type = alert;
+    s_alert_queue[idx].value_c = (alert == CLOUD_ALERT_HOTSPOT) ? st.telemetry.thermal_max_c : 0.0f;
+    strlcpy(s_alert_queue[idx].detail, message ? message : "", sizeof(s_alert_queue[idx].detail));
+    xSemaphoreGive(s_lock);
+
+    cloud_sync_notify_state_changed();
     return ESP_OK;
 }
 
 esp_err_t cloud_sync_poll_command(arawmatic_cmd_t *out_cmd)
 {
-    (void)out_cmd;
-    return ESP_ERR_NOT_FOUND;
+    if (s_lock == NULL || out_cmd == NULL) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    esp_err_t ret = ESP_ERR_NOT_FOUND;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (s_has_pending_cmd) {
+        *out_cmd = s_pending_cmd;
+        s_has_pending_cmd = false;
+        ret = ESP_OK;
+    }
+    xSemaphoreGive(s_lock);
+    return ret;
+}
+
+void cloud_sync_get_status(bool *out_synced, uint32_t *out_age_sec)
+{
+    if (s_lock == NULL) {
+        if (out_synced) *out_synced = false;
+        if (out_age_sec) *out_age_sec = 0;
+        return;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool synced = s_has_synced;
+    int64_t last_us = s_last_sync_us;
+    xSemaphoreGive(s_lock);
+
+    if (out_synced) *out_synced = synced;
+    if (out_age_sec) {
+        int64_t diff_us = esp_timer_get_time() - last_us;
+        *out_age_sec = (synced && diff_us > 0) ? (uint32_t)(diff_us / 1000000LL) : 0U;
+    }
+}
+
+void cloud_sync_notify_state_changed(void)
+{
+    if (s_task != NULL) {
+        xTaskNotifyGive(s_task);
+    }
+}
+
+const char *cloud_sync_get_base_url(void)
+{
+    return ARAWMATIC_CLOUD_BASE_URL;
+}
+
+const char *cloud_sync_get_pairing_token(void)
+{
+    return ARAWMATIC_PAIRING_TOKEN;
 }

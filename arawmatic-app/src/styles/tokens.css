@@ -1,0 +1,58 @@
+/* Exact Arawmatic Dark Tokens from Figma (VariableCollectionId:12:3114) */
+:root {
+  /* Surfaces — flat, zero drop shadows, zero borders */
+  --bg-screen: #0b0d10;
+  --bg-topbar: #13161b;
+  --bg-panel: #171c22;
+  --bg-card: #20252e;
+  --bg-viewport: #0f1216;
+  --divider-hairline: #252b34;
+
+  /* Button Surfaces (Default → Pressed → Disabled) */
+  --btn-amber: #d4842a;
+  --btn-amber-pressed: #a8651c;
+  --btn-danger: #b83832;
+  --btn-danger-pressed: #8c2824;
+  --btn-ok: #2d8653;
+  --btn-ok-pressed: #21663f;
+  --btn-light: #eceff4;
+  --btn-light-pressed: #cfd6e0;
+  --btn-secondary: #2e3642;
+  --btn-secondary-pressed: #3e4857;
+  --btn-disabled: #1e232b;
+
+  /* Typography Ink — surface-paired for high contrast */
+  --tx-primary: #f1f3f6;
+  --tx-secondary: #b8c0ca;
+  --tx-muted: #8e97a3;
+  --tx-dim: #69727d;
+  --tx-inverse: #0b0d10;
+  --tx-inverse-sub: #2a1a06;
+  --tx-light-sub: #3b4350;
+
+  /* Gauges & Signals */
+  --gauge-track: #2a3038;
+  --gauge-silver: #c4ccd6;
+  --sig-amber: #d4842a;
+  --sig-cool: #5b9bd5;
+  --sig-ok: #3d9a68;
+  --sig-danger: #c24d45;
+
+  /* Radii — clean industrial geometry */
+  --r-panel: 16px;
+  --r-card: 12px;
+  --r-btn: 12px;
+  --r-sm: 8px;
+  --r-pill: 999px;
+
+  /* Spacing */
+  --sp-xs: 4px;
+  --sp-sm: 8px;
+  --sp-md: 12px;
+  --sp-lg: 16px;
+  --sp-xl: 20px;
+
+  /* Motion */
+  --t-press: 80ms;
+  --t-fade: 160ms;
+}

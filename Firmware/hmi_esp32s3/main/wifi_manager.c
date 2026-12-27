@@ -537,6 +537,8 @@ esp_err_t wifi_manager_init(void)
 
     ESP_ERROR_CHECK(esp_wifi_start());
     (void)esp_wifi_set_ps(WIFI_PS_NONE);
+    /* Cap TX power at 14 dBm (56 * 0.25 dBm) to cut peak 5V USB surges causing backlight throbbing */
+    (void)esp_wifi_set_max_tx_power(56);
 
     s_initialized = true;
     ESP_LOGI(TAG, "Wi-Fi STA ready (MAC=%02X:%02X:%02X:%02X:%02X:%02X, saved=%s)",

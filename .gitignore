@@ -11,6 +11,11 @@
 *.tsbuildinfo
 .env
 .env.*
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+**/cloud_secrets.h
 
 # Editor / OS metadata
 .vscode/

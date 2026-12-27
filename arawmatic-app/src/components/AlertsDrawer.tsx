@@ -1,0 +1,113 @@
+import type { AlertLogItem, AppLanguage } from "../../shared/types";
+import { ActionButton } from "./ActionButton";
+import { AlertIcon, CheckIcon } from "./BareIcons";
+
+interface AlertsDrawerProps {
+  open: boolean;
+  alerts: AlertLogItem[];
+  language: AppLanguage;
+  title: string;
+  markReadLabel: string;
+  emptyLabel: string;
+  closeLabel: string;
+  onMarkRead: () => void;
+  onClose: () => void;
+}
+
+function formatAlertTime(ts: number): string {
+  const diff = Math.max(0, Math.floor(Date.now() / 1000) - ts);
+  if (diff < 60) return `${diff}s ago`;
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  return new Date(ts * 1000).toLocaleDateString();
+}
+
+export function AlertsDrawer({
+  open,
+  alerts,
+  language,
+  title,
+  markReadLabel,
+  emptyLabel,
+  closeLabel,
+  onMarkRead,
+  onClose,
+}: AlertsDrawerProps) {
+  if (!open) return null;
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={onClose}
+    >
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2 className="section-title">{title}</h2>
+          <button
+            type="button"
+            className="small-dim"
+            style={{ fontWeight: 700, color: "var(--tx-primary)" }}
+            onClick={onClose}
+          >
+            {closeLabel}
+          </button>
+        </div>
+
+        {alerts.length === 0 ? (
+          <div className="card">
+            <span className="muted-text">{emptyLabel}</span>
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {alerts.map((a) => {
+              const isDanger = a.severity === "danger";
+              const isOk = a.severity === "ok";
+              const iconColor = isDanger
+                ? "var(--sig-danger)"
+                : isOk
+                  ? "var(--sig-ok)"
+                  : "var(--sig-cool)";
+              return (
+                <div key={a.id} className="card" style={{ gap: 4 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    {isOk ? (
+                      <CheckIcon size={16} color={iconColor} />
+                    ) : (
+                      <AlertIcon size={16} color={iconColor} />
+                    )}
+                    <span
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 700,
+                        color: "var(--tx-primary)",
+                        flex: 1,
+                      }}
+                    >
+                      {language === "tl_en" ? a.titleTl : a.titleEn}
+                    </span>
+                    <span className="small-dim">{formatAlertTime(a.createdAt)}</span>
+                  </div>
+                  <span className="small-dim">
+                    {language === "tl_en" ? a.bodyTl : a.bodyEn}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {alerts.some((a) => !a.acknowledged) && (
+          <ActionButton
+            variant="secondary"
+            compact
+            title={markReadLabel}
+            onClick={onMarkRead}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
