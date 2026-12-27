@@ -39275,7 +39275,7 @@
               "left": 0,
               "top": 0,
               "width": 1024,
-              "height": 56,
+              "height": 52,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -39296,8 +39296,8 @@
                   "objID": "ec33ff27-a61b-4524-b2f6-6dfd4d61458b",
                   "type": "LVGLButtonWidget",
                   "left": 20,
-                  "top": 10,
-                  "width": 96,
+                  "top": 8,
+                  "width": 100,
                   "height": 36,
                   "customInputs": [],
                   "customOutputs": [],
@@ -39319,10 +39319,10 @@
                     {
                       "objID": "ddc58ddd-96ca-4f8d-879e-78c719dfedf8",
                       "type": "LVGLLabelWidget",
-                      "left": 0,
-                      "top": 0,
-                      "width": 46,
-                      "height": 18,
+                      "left": 39,
+                      "top": 9,
+                      "width": 38,
+                      "height": 20,
                       "customInputs": [],
                       "customOutputs": [],
                       "style": {
@@ -39354,20 +39354,69 @@
                         "definition": {
                           "MAIN": {
                             "DEFAULT": {
-                              "align": "CENTER",
-                              "text_color": "tx_primary",
-                              "text_font": "inter_sb_14"
+                              "text_color": "tx_btn_light",
+                              "text_font": "inter_b_16"
                             }
                           }
                         }
                       },
                       "group": "",
                       "groupIndex": 0,
-                      "text": "< Back",
+                      "text": "Back",
                       "textType": "literal",
                       "longMode": "WRAP",
                       "recolor": false,
                       "useStaticText": true
+                    },
+                    {
+                      "objID": "489a4743-e17e-4810-f14e-a87f125d00c1",
+                      "type": "LVGLImageWidget",
+                      "left": 18,
+                      "top": 10,
+                      "width": 16,
+                      "height": 16,
+                      "customInputs": [],
+                      "customOutputs": [],
+                      "style": {
+                        "isStateStyle": false,
+                        "objID": "7f6978ed-e08b-4eac-d441-a1878bd2ecfe",
+                        "useStyle": "default",
+                        "conditionalStyles": [],
+                        "childStyles": []
+                      },
+                      "timeline": [],
+                      "eventHandlers": [],
+                      "leftUnit": "px",
+                      "topUnit": "px",
+                      "widthUnit": "content",
+                      "heightUnit": "content",
+                      "children": [],
+                      "widgetFlags": "ADV_HITTEST|CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+                      "hiddenFlagType": "literal",
+                      "clickableFlagType": "literal",
+                      "flagScrollbarMode": "",
+                      "flagScrollDirection": "",
+                      "scrollSnapX": "",
+                      "scrollSnapY": "",
+                      "checkedStateType": "literal",
+                      "disabledStateType": "literal",
+                      "states": "",
+                      "localStyles": {
+                        "objID": "f3352f27-d609-4f17-d77e-b613a45b6e41"
+                      },
+                      "group": "",
+                      "groupIndex": 0,
+                      "image": "icon_back",
+                      "setPivot": false,
+                      "pivotX": 0,
+                      "pivotY": 0,
+                      "zoom": 256,
+                      "angle": 0,
+                      "innerAlign": "CENTER",
+                      "sizeMode": "VIRTUAL",
+                      "value": 0,
+                      "valueType": "literal",
+                      "previewValue": 0
                     }
                   ],
                   "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_ON_FOCUS|SCROLL_WITH_ARROW|SNAPPABLE",
@@ -39381,6 +39430,7 @@
                   "checkedStateType": "literal",
                   "disabledStateType": "literal",
                   "states": "",
+                  "useStyle": "style_btn_secondary",
                   "localStyles": {
                     "objID": "c2c0acb3-33e6-429b-d905-9cbfc902e1e7",
                     "definition": {
@@ -39406,7 +39456,7 @@
                   "objID": "5f6ac21d-c043-4504-e127-05b61b9e99e5",
                   "type": "LVGLLabelWidget",
                   "left": 132,
-                  "top": 17,
+                  "top": 15,
                   "width": 171,
                   "height": 22,
                   "customInputs": [],
@@ -39520,6 +39570,7 @@
               "checkedStateType": "literal",
               "disabledStateType": "literal",
               "states": "",
+              "useStyle": "style_topbar",
               "localStyles": {
                 "objID": "617c09fe-75a2-495b-d3be-0da9f752fc2e",
                 "definition": {
@@ -39904,7 +39955,7 @@
                       },
                       "group": "",
                       "groupIndex": 0,
-                      "text": "1. Open iPhone or Android camera & point at the QR\n2. Tap the link, then tap Pair Dryer (code auto-fills)\n3. Add to Home Screen for free push alerts",
+                      "text": "1. Open iPhone or Android camera & point at the QR\n2. Tap the link, then tap Pair Dryer (code auto-fills)\n3. Add to Home Screen for push alerts",
                       "textType": "literal",
                       "longMode": "WRAP",
                       "recolor": false,

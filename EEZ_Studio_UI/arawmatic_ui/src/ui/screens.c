@@ -8351,7 +8351,8 @@ void create_screen_p2_12c_pair_qr() {
             lv_obj_t *obj = lv_obj_create(parent_obj);
             objects.obj288 = obj;
             lv_obj_set_pos(obj, 0, 0);
-            lv_obj_set_size(obj, 1024, 56);
+            lv_obj_set_size(obj, 1024, 52);
+            add_style_style_topbar(obj);
             lv_obj_set_style_bg_color(obj, lv_color_hex(theme_colors[active_theme_index][1]), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_bg_opa(obj, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -8367,8 +8368,9 @@ void create_screen_p2_12c_pair_qr() {
                     // btn_12c_back
                     lv_obj_t *obj = lv_btn_create(parent_obj);
                     objects.btn_12c_back = obj;
-                    lv_obj_set_pos(obj, 20, 10);
-                    lv_obj_set_size(obj, 96, 36);
+                    lv_obj_set_pos(obj, 20, 8);
+                    lv_obj_set_size(obj, 100, 36);
+                    add_style_style_btn_secondary(obj);
                     lv_obj_set_style_bg_color(obj, lv_color_hex(theme_colors[active_theme_index][10]), LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_bg_opa(obj, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -8381,19 +8383,24 @@ void create_screen_p2_12c_pair_qr() {
                         {
                             lv_obj_t *obj = lv_label_create(parent_obj);
                             objects.obj289 = obj;
-                            lv_obj_set_pos(obj, 0, 0);
+                            lv_obj_set_pos(obj, 39, 9);
                             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-                            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-                            lv_obj_set_style_text_color(obj, lv_color_hex(theme_colors[active_theme_index][11]), LV_PART_MAIN | LV_STATE_DEFAULT);
-                            lv_obj_set_style_text_font(obj, &ui_font_inter_sb_14, LV_PART_MAIN | LV_STATE_DEFAULT);
-                            lv_label_set_text_static(obj, "< Back");
+                            lv_obj_set_style_text_color(obj, lv_color_hex(theme_colors[active_theme_index][18]), LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_text_font(obj, &ui_font_inter_b_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_label_set_text_static(obj, "Back");
+                        }
+                        {
+                            lv_obj_t *obj = lv_img_create(parent_obj);
+                            lv_obj_set_pos(obj, 18, 10);
+                            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                            lv_img_set_src(obj, &img_icon_back);
                         }
                     }
                 }
                 {
                     lv_obj_t *obj = lv_label_create(parent_obj);
                     objects.obj290 = obj;
-                    lv_obj_set_pos(obj, 132, 17);
+                    lv_obj_set_pos(obj, 132, 15);
                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                     lv_obj_set_style_text_color(obj, lv_color_hex(theme_colors[active_theme_index][11]), LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_text_font(obj, &ui_font_inter_b_18, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -8515,7 +8522,7 @@ void create_screen_p2_12c_pair_qr() {
                             lv_obj_set_style_text_color(obj, lv_color_hex(theme_colors[active_theme_index][11]), LV_PART_MAIN | LV_STATE_DEFAULT);
                             lv_obj_set_style_text_font(obj, &ui_font_inter_sb_14, LV_PART_MAIN | LV_STATE_DEFAULT);
                             lv_obj_set_style_text_line_space(obj, 8, LV_PART_MAIN | LV_STATE_DEFAULT);
-                            lv_label_set_text_static(obj, "1. Open iPhone or Android camera & point at the QR\n2. Tap the link, then tap Pair Dryer (code auto-fills)\n3. Add to Home Screen for free push alerts");
+                            lv_label_set_text_static(obj, "1. Open iPhone or Android camera & point at the QR\n2. Tap the link, then tap Pair Dryer (code auto-fills)\n3. Add to Home Screen for push alerts");
                         }
                     }
                 }
@@ -9278,7 +9285,7 @@ void change_color_theme(uint32_t theme_index) {
         lv_obj_set_style_bg_color(objects.obj288, lv_color_hex(theme_colors[theme_index][1]), LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_style_bg_color(objects.btn_12c_back, lv_color_hex(theme_colors[theme_index][10]), LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_style_bg_color(objects.btn_12c_back, lv_color_hex(theme_colors[theme_index][34]), LV_PART_MAIN | LV_STATE_PRESSED);
-        lv_obj_set_style_text_color(objects.obj289, lv_color_hex(theme_colors[theme_index][11]), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_color(objects.obj289, lv_color_hex(theme_colors[theme_index][18]), LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_style_text_color(objects.obj290, lv_color_hex(theme_colors[theme_index][11]), LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_style_text_color(objects.lbl_12c_unit, lv_color_hex(theme_colors[theme_index][13]), LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_style_bg_color(objects.obj291, lv_color_hex(theme_colors[theme_index][2]), LV_PART_MAIN | LV_STATE_DEFAULT);

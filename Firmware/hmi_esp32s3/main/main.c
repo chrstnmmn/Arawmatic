@@ -45,7 +45,7 @@ void app_main(void)
     ESP_ERROR_CHECK(uart_master_init());
     ESP_ERROR_CHECK(cloud_sync_init());
 
-    ESP_LOGI(TAG, "HMI Phase 2 ready (14 screens + Wi-Fi STA live, expander=%s, touch=%s, int_free=%u KB, dma_max=%u KB, psram_free=%u KB)",
+    ESP_LOGI(TAG, "HMI Phase 2 ready (15 screens + Wi-Fi STA live, expander=%s, touch=%s, int_free=%u KB, dma_max=%u KB, psram_free=%u KB)",
              bsp_lcd_7b_is_expander_ok() ? "OK" : "ERR",
              bsp_lcd_7b_is_touch_ok() ? "OK" : "ERR",
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) / 1024U),

@@ -49,7 +49,7 @@ export const STRINGS = {
     scanQrClose: "CLOSE",
     pairInvalid: "That pairing code did not match. Please double-check the dryer sticker.",
     pairError: "Could not reach the dryer server. Check your internet and try again.",
-    installTitle: "Install on Home Screen ($0)",
+    installTitle: "Install on Home Screen",
     installIosStep:
       "On iPhone/iPad (Safari 16.4+): tap Share, then Add to Home Screen so push alerts work.",
     installAndroidStep:
@@ -179,7 +179,7 @@ export const STRINGS = {
     // Settings Screen (M08)
     settingsTitle: "Settings",
     settingsPushTitle: "Push Alerts",
-    settingsPushSub: "Instant $0 alerts for hotspots, faults & finish.",
+    settingsPushSub: "Instant alerts for hotspots, faults & finish.",
     settingsPushTest: "SEND TEST ALERT",
     settingsPushEnabledMsg: "Push alerts enabled on this phone.",
     settingsPushIosHint:
@@ -269,7 +269,7 @@ export const STRINGS = {
     scanQrClose: "ISARA",
     pairInvalid: "Mali ang pairing code. Pakisuri muli ang sticker sa dryer.",
     pairError: "Hindi maabot ang server. I-check ang internet at subukan ulit.",
-    installTitle: "I-install sa Home Screen (Libre)",
+    installTitle: "I-install sa Home Screen",
     installIosStep:
       "Sa iPhone/iPad (Safari 16.4+): pindutin ang Share, tapos Add to Home Screen para gumana ang alert.",
     installAndroidStep:
@@ -399,7 +399,7 @@ export const STRINGS = {
     // Settings Screen (M08)
     settingsTitle: "Settings",
     settingsPushTitle: "Push Alerts",
-    settingsPushSub: "Libreng alert para sa hotspot, sira, at tapos na batch.",
+    settingsPushSub: "Mabilisang alert para sa hotspot, sira, at tapos na batch.",
     settingsPushTest: "MAGPADALA NG TEST ALERT",
     settingsPushEnabledMsg: "Naka-on na ang push alerts sa phone na ito.",
     settingsPushIosHint:
