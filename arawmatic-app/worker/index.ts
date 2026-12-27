@@ -72,6 +72,13 @@ interface TelemetryRow {
 
 const app = new Hono<AppEnv>().basePath("/api");
 
+app.use("*", async (c, next) => {
+  await next();
+  if (c.res.status !== 101) {
+    c.header("Cache-Control", "no-store");
+  }
+});
+
 function getHubStub(env: WorkerRuntimeEnv) {
   return env.DRYER_HUB.getByName(env.UNIT_ID);
 }

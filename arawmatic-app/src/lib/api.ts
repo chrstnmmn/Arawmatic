@@ -72,7 +72,19 @@ async function apiFetch<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const resp = await fetch(`/api${path}`, { ...options, headers });
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+  let resp: Response;
+  try {
+    resp = await fetch(`/api${path}`, {
+      ...options,
+      headers,
+      cache: "no-store",
+      signal: options.signal ?? controller.signal,
+    });
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
   if (!resp.ok) {
     let code = `http_${resp.status}`;
     try {

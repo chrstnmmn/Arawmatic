@@ -1,5 +1,5 @@
 // Arawmatic Service Worker — offline app shell caching + Web Push alerts & deep links.
-const CACHE_NAME = "arawmatic-shell-v1";
+const CACHE_NAME = "arawmatic-shell-v2";
 const SHELL_ASSETS = [
   "/",
   "/manifest.webmanifest",
@@ -34,7 +34,7 @@ self.addEventListener("fetch", (event) => {
 
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: "no-store" })
         .then((resp) => {
           const copy = resp.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put("/", copy)).catch(() => {});

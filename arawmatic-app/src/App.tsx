@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DryerMode,
   type AlertSettings,
@@ -7,6 +7,7 @@ import {
   type DemoScenario,
   type DeviceStatePayload,
 } from "../shared/types";
+import { ActionButton } from "./components/ActionButton";
 import { AlertsDrawer } from "./components/AlertsDrawer";
 import { BottomTabBar, type AppTab } from "./components/BottomTabBar";
 import { TopAppBar } from "./components/TopAppBar";
@@ -46,6 +47,9 @@ export function App() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [stateReceivedAtMs, setStateReceivedAtMs] = useState<number>(() => Date.now());
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const [connectSlow, setConnectSlow] = useState(false);
+  const reconnectWsRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const tick = window.setInterval(() => {
@@ -72,61 +76,130 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!paired || state) {
+      setConnectSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setConnectSlow(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [paired, state]);
+
   const refreshState = useCallback(async () => {
     if (!paired) return;
     try {
       const next = await fetchDeviceState();
       setState(next);
       setStateReceivedAtMs(Date.now());
+      setConnectError(null);
       setLanguage(next.settings.language);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setStoredSessionToken(null);
         setPaired(false);
         setState(null);
+        setConnectError(null);
+      } else {
+        setConnectError("Could not reach the dryer server. Check your internet and try again.");
       }
     }
   }, [paired]);
 
   useEffect(() => {
-    if (!paired) return;
+    if (!paired) {
+      reconnectWsRef.current = null;
+      return;
+    }
     refreshState();
 
     let closed = false;
     let ws: WebSocket | null = null;
     let wsOpen = false;
+    let lastWsActivityMs = Date.now();
     let retryTimer: number | null = null;
     let pingTimer: number | null = null;
     let backoffMs = 1000;
+
+    const clearTimers = () => {
+      if (retryTimer !== null) {
+        window.clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      if (pingTimer !== null) {
+        window.clearInterval(pingTimer);
+        pingTimer = null;
+      }
+    };
 
     const connectWs = () => {
       if (closed) return;
       const session = getStoredSessionToken();
       if (!session) return;
+      if (retryTimer !== null) {
+        window.clearTimeout(retryTimer);
+        retryTimer = null;
+      }
       const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
       const wsUrl = `${proto}//${window.location.host}/api/ws/client?token=${encodeURIComponent(session)}`;
+      let socket: WebSocket;
       try {
-        ws = new WebSocket(wsUrl);
+        socket = new WebSocket(wsUrl);
       } catch {
+        retryTimer = window.setTimeout(connectWs, backoffMs);
+        backoffMs = Math.min(10000, backoffMs * 2);
         return;
       }
+      ws = socket;
 
-      ws.addEventListener("open", () => {
+      const scheduleReconnect = () => {
+        if (ws !== socket) return;
+        wsOpen = false;
+        if (pingTimer !== null) {
+          window.clearInterval(pingTimer);
+          pingTimer = null;
+        }
+        if (closed) return;
+        if (retryTimer !== null) window.clearTimeout(retryTimer);
+        retryTimer = window.setTimeout(connectWs, backoffMs);
+        backoffMs = Math.min(10000, backoffMs * 2);
+      };
+
+      socket.addEventListener("open", () => {
+        if (ws !== socket) return;
         wsOpen = true;
+        lastWsActivityMs = Date.now();
         backoffMs = 1000;
         if (pingTimer !== null) window.clearInterval(pingTimer);
         pingTimer = window.setInterval(() => {
-          if (ws && ws.readyState === WebSocket.OPEN) ws.send("ping");
-        }, 25000);
+          if (ws !== socket) return;
+          if (Date.now() - lastWsActivityMs > 15000) {
+            try {
+              socket.close();
+            } catch {
+              scheduleReconnect();
+            }
+            return;
+          }
+          if (socket.readyState === WebSocket.OPEN) {
+            try {
+              socket.send("ping");
+            } catch {
+              scheduleReconnect();
+            }
+          }
+        }, 10000);
       });
 
-      ws.addEventListener("message", (evt) => {
+      socket.addEventListener("message", (evt) => {
+        if (ws !== socket) return;
+        lastWsActivityMs = Date.now();
         if (typeof evt.data !== "string" || evt.data === "pong") return;
         try {
           const msg = JSON.parse(evt.data) as { type?: string; state?: DeviceStatePayload };
           if (msg.type === "state" && msg.state) {
             setState(msg.state);
             setStateReceivedAtMs(Date.now());
+            setConnectError(null);
             setLanguage(msg.state.settings.language);
           }
         } catch {
@@ -134,48 +207,86 @@ export function App() {
         }
       });
 
-      const scheduleReconnect = () => {
-        wsOpen = false;
-        if (pingTimer !== null) {
-          window.clearInterval(pingTimer);
-          pingTimer = null;
+      socket.addEventListener("close", scheduleReconnect);
+      socket.addEventListener("error", () => {
+        if (ws !== socket) return;
+        try {
+          socket.close();
+        } catch {
+          scheduleReconnect();
         }
-        if (closed) return;
-        retryTimer = window.setTimeout(connectWs, backoffMs);
-        backoffMs = Math.min(10000, backoffMs * 2);
-      };
-
-      ws.addEventListener("close", scheduleReconnect);
-      ws.addEventListener("error", () => {
-        ws?.close();
       });
     };
 
+    const forceReconnect = () => {
+      if (closed) return;
+      backoffMs = 1000;
+      const old = ws;
+      ws = null;
+      wsOpen = false;
+      clearTimers();
+      if (old && old.readyState !== WebSocket.CLOSED) {
+        try {
+          old.close();
+        } catch {
+          // ignore
+        }
+      }
+      connectWs();
+    };
+
+    reconnectWsRef.current = forceReconnect;
     connectWs();
 
-    // Fallback poll keeps data fresh if WS is temporarily offline
+    // HTTP fallback poll runs whenever WS is closed OR quiet for >6s
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible" && !wsOpen) {
+      if (
+        document.visibilityState === "visible" &&
+        (!wsOpen || Date.now() - lastWsActivityMs > 6000)
+      ) {
         refreshState();
       }
     }, 3000);
+
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
         refreshState();
-        if (!wsOpen) connectWs();
+        if (!wsOpen || Date.now() - lastWsActivityMs > 10000) {
+          forceReconnect();
+        }
       }
     };
+    const onOnline = () => {
+      refreshState();
+      forceReconnect();
+    };
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
 
     return () => {
       closed = true;
-      if (retryTimer !== null) window.clearTimeout(retryTimer);
-      if (pingTimer !== null) window.clearInterval(pingTimer);
-      if (ws) ws.close();
+      reconnectWsRef.current = null;
+      clearTimers();
+      if (ws) {
+        const old = ws;
+        ws = null;
+        try {
+          old.close();
+        } catch {
+          // ignore
+        }
+      }
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
     };
   }, [paired, refreshState]);
+
+  const handleRetryConnection = useCallback(async () => {
+    setConnectError(null);
+    reconnectWsRef.current?.();
+    await refreshState();
+  }, [refreshState]);
 
   const handleSelectTab = (tab: AppTab) => {
     setActiveTab(tab);
@@ -247,8 +358,35 @@ export function App() {
 
   if (!state) {
     return (
-      <div className="app-shell" style={{ alignItems: "center", justifyContent: "center" }}>
-        <span className="muted-text">Connecting to Arawmatic #01...</span>
+      <div
+        className="app-shell"
+        style={{
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 24,
+          gap: 14,
+          textAlign: "center",
+        }}
+      >
+        <span className="muted-text">
+          {connectError ?? "Connecting to Arawmatic #01..."}
+        </span>
+        {(connectError || connectSlow) && (
+          <div style={{ width: "100%", maxWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
+            <ActionButton
+              variant="amber"
+              compact
+              title="RETRY CONNECTION"
+              onClick={() => void handleRetryConnection()}
+            />
+            <ActionButton
+              variant="secondary"
+              compact
+              title={s.settingsUnpairBtn}
+              onClick={handleUnpair}
+            />
+          </div>
+        )}
       </div>
     );
   }
@@ -300,7 +438,7 @@ export function App() {
           demoUnlocked={demoUnlocked}
           onCommand={handleCommand}
           onDemoScenario={handleDemoScenario}
-          onRetryConnection={refreshState}
+          onRetryConnection={handleRetryConnection}
           onOpenThermal={() => handleSelectTab("thermal")}
           onOpenHistory={() => handleSelectTab("history")}
         />
