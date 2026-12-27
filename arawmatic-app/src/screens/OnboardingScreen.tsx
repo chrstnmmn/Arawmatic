@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { AppLanguage } from "../../shared/types";
 import { ActionButton } from "../components/ActionButton";
 import { QrIcon, ShareIcon, SunIcon } from "../components/BareIcons";
 import { OnOffPair } from "../components/OnOffPair";
+import { QrScannerModal } from "../components/QrScannerModal";
 import { t } from "../i18n/strings";
 import { ApiError, setStoredSessionToken, verifyPairingToken } from "../lib/api";
 import {
@@ -30,6 +31,7 @@ export function OnboardingScreen({
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const standalone = isStandalonePwa();
   const isIos = isIosDevice();
@@ -43,29 +45,45 @@ export function OnboardingScreen({
     }
   }, []);
 
+  const pairWithToken = useCallback(
+    async (rawToken: string) => {
+      const cleaned = rawToken.trim();
+      if (!cleaned) return;
+      setBusy(true);
+      setError(null);
+      try {
+        const res = await verifyPairingToken(cleaned);
+        setStoredSessionToken(res.sessionToken);
+        if (window.location.search.includes("token=")) {
+          window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+        }
+        onPaired();
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          setError(s.pairInvalid);
+        } else {
+          setError(s.pairError);
+        }
+      } finally {
+        setBusy(false);
+      }
+    },
+    [onPaired, s.pairError, s.pairInvalid]
+  );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token.trim()) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await verifyPairingToken(token.trim());
-      setStoredSessionToken(res.sessionToken);
-      // Remove token from URL bar cleanly after pairing
-      if (window.location.search.includes("token=")) {
-        window.history.replaceState({}, "", window.location.pathname + window.location.hash);
-      }
-      onPaired();
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        setError(s.pairInvalid);
-      } else {
-        setError(s.pairError);
-      }
-    } finally {
-      setBusy(false);
-    }
+    await pairWithToken(token);
   };
+
+  const handleQrDetected = useCallback(
+    (detected: string) => {
+      setScannerOpen(false);
+      setToken(detected);
+      void pairWithToken(detected);
+    },
+    [pairWithToken]
+  );
 
   return (
     <main className="app-main app-main--no-nav" style={{ justifyContent: "center" }}>
@@ -89,6 +107,16 @@ export function OnboardingScreen({
           rightLabel={s.settingsLangTl}
           onChange={onLanguageChange}
         />
+
+        <ActionButton
+          variant="light"
+          title={s.scanQrBtn}
+          subtitle={s.scanQrBtnSub}
+          disabled={busy}
+          onClick={() => setScannerOpen(true)}
+        />
+
+        <div className="hairline" />
 
         <form
           onSubmit={handleSubmit}
@@ -158,6 +186,16 @@ export function OnboardingScreen({
           </>
         )}
       </div>
+      <QrScannerModal
+        open={scannerOpen}
+        title={s.scanQrTitle}
+        hint={s.scanQrHint}
+        deniedMsg={s.scanQrDenied}
+        unsupportedMsg={s.scanQrUnsupported}
+        closeLabel={s.scanQrClose}
+        onDetected={handleQrDetected}
+        onClose={() => setScannerOpen(false)}
+      />
     </main>
   );
 }

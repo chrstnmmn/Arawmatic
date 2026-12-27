@@ -27,6 +27,20 @@
       "migrations_dir": "migrations"
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "DRYER_HUB",
+        "class_name": "DryerHub"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["DryerHub"]
+    }
+  ],
   "vars": {
     "UNIT_ID": "arawmatic-01",
     "UNIT_NAME": "Arawmatic #01",

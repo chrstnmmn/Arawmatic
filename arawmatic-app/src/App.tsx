@@ -81,16 +81,86 @@ export function App() {
   useEffect(() => {
     if (!paired) return;
     refreshState();
+
+    let closed = false;
+    let ws: WebSocket | null = null;
+    let wsOpen = false;
+    let retryTimer: number | null = null;
+    let pingTimer: number | null = null;
+    let backoffMs = 1000;
+
+    const connectWs = () => {
+      if (closed) return;
+      const session = getStoredSessionToken();
+      if (!session) return;
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const wsUrl = `${proto}//${window.location.host}/api/ws/client?token=${encodeURIComponent(session)}`;
+      try {
+        ws = new WebSocket(wsUrl);
+      } catch {
+        return;
+      }
+
+      ws.addEventListener("open", () => {
+        wsOpen = true;
+        backoffMs = 1000;
+        if (pingTimer !== null) window.clearInterval(pingTimer);
+        pingTimer = window.setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) ws.send("ping");
+        }, 25000);
+      });
+
+      ws.addEventListener("message", (evt) => {
+        if (typeof evt.data !== "string" || evt.data === "pong") return;
+        try {
+          const msg = JSON.parse(evt.data) as { type?: string; state?: DeviceStatePayload };
+          if (msg.type === "state" && msg.state) {
+            setState(msg.state);
+            setLanguage(msg.state.settings.language);
+          }
+        } catch {
+          // ignore malformed frame
+        }
+      });
+
+      const scheduleReconnect = () => {
+        wsOpen = false;
+        if (pingTimer !== null) {
+          window.clearInterval(pingTimer);
+          pingTimer = null;
+        }
+        if (closed) return;
+        retryTimer = window.setTimeout(connectWs, backoffMs);
+        backoffMs = Math.min(10000, backoffMs * 2);
+      };
+
+      ws.addEventListener("close", scheduleReconnect);
+      ws.addEventListener("error", () => {
+        ws?.close();
+      });
+    };
+
+    connectWs();
+
+    // Fallback poll keeps data fresh if WS is temporarily offline
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && !wsOpen) {
         refreshState();
       }
     }, 3000);
     const onVisibility = () => {
-      if (document.visibilityState === "visible") refreshState();
+      if (document.visibilityState === "visible") {
+        refreshState();
+        if (!wsOpen) connectWs();
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
+
     return () => {
+      closed = true;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      if (pingTimer !== null) window.clearInterval(pingTimer);
+      if (ws) ws.close();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };

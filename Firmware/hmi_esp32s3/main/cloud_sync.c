@@ -9,6 +9,7 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_websocket_client.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -40,22 +41,190 @@ typedef struct {
     char               detail[128];
 } queued_alert_t;
 
-static SemaphoreHandle_t s_lock = NULL;
-static TaskHandle_t      s_task = NULL;
+static SemaphoreHandle_t          s_lock = NULL;
+static TaskHandle_t               s_task = NULL;
+static esp_websocket_client_handle_t s_ws = NULL;
+static bool                       s_ws_started = false;
+static bool                       s_ws_connected = false;
 
-static bool              s_has_synced = false;
-static int64_t           s_last_sync_us = 0;
+static bool                       s_has_synced = false;
+static int64_t                    s_last_sync_us = 0;
 
-static bool              s_has_pending_cmd = false;
-static arawmatic_cmd_t   s_pending_cmd;
-static char              s_ack_cmd_id[48] = "";
+static bool                       s_has_pending_cmd = false;
+static arawmatic_cmd_t            s_pending_cmd;
+static char                       s_ack_cmd_id[48] = "";
 
-static queued_alert_t    s_alert_queue[CLOUD_ALERT_QUEUE_MAX];
-static uint8_t           s_alert_head = 0;
-static uint8_t           s_alert_count = 0;
+static queued_alert_t             s_alert_queue[CLOUD_ALERT_QUEUE_MAX];
+static uint8_t                    s_alert_head = 0;
+static uint8_t                    s_alert_count = 0;
 
-static char              s_resp_buf[CLOUD_RESP_MAX_BYTES];
-static size_t            s_resp_len = 0;
+static char                       s_resp_buf[CLOUD_RESP_MAX_BYTES];
+static size_t                     s_resp_len = 0;
+static char                       s_ws_rx_buf[CLOUD_RESP_MAX_BYTES];
+static size_t                     s_ws_rx_len = 0;
+static char                       s_ws_uri[192];
+static char                       s_ws_headers[160];
+
+static void handle_incoming_command_json(cJSON *cmd_obj)
+{
+    if (!cJSON_IsObject(cmd_obj)) {
+        return;
+    }
+    cJSON *id_item = cJSON_GetObjectItem(cmd_obj, "id");
+    cJSON *type_item = cJSON_GetObjectItem(cmd_obj, "cmd_type");
+    if (!cJSON_IsString(id_item) || !cJSON_IsNumber(type_item)) {
+        return;
+    }
+
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (!s_has_pending_cmd && strcmp(s_ack_cmd_id, id_item->valuestring) != 0) {
+        memset(&s_pending_cmd, 0, sizeof(s_pending_cmd));
+        s_pending_cmd.cmd_type = (uint8_t)type_item->valueint;
+        s_has_pending_cmd = true;
+        strlcpy(s_ack_cmd_id, id_item->valuestring, sizeof(s_ack_cmd_id));
+        ESP_LOGI(TAG, "Received remote command type=%d id=%s",
+                 (int)s_pending_cmd.cmd_type, id_item->valuestring);
+    }
+    xSemaphoreGive(s_lock);
+}
+
+static void handle_ws_text_frame(const char *json)
+{
+    if (json == NULL || strcmp(json, "pong") == 0) {
+        return;
+    }
+    cJSON *parsed = cJSON_Parse(json);
+    if (parsed == NULL) {
+        return;
+    }
+    cJSON *type_item = cJSON_GetObjectItem(parsed, "type");
+    if (cJSON_IsString(type_item) && strcmp(type_item->valuestring, "command") == 0) {
+        cJSON *cmd_obj = cJSON_GetObjectItem(parsed, "command");
+        handle_incoming_command_json(cmd_obj);
+    }
+    cJSON_Delete(parsed);
+}
+
+static void websocket_event_handler(void *handler_args, esp_event_base_t base,
+                                    int32_t event_id, void *event_data)
+{
+    (void)handler_args;
+    (void)base;
+    esp_websocket_event_data_t *data = (esp_websocket_event_data_t *)event_data;
+
+    switch (event_id) {
+    case WEBSOCKET_EVENT_CONNECTED:
+        ESP_LOGI(TAG, "WebSocket connected (real-time sync active)");
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_ws_connected = true;
+        s_ws_rx_len = 0;
+        s_ws_rx_buf[0] = '\0';
+        xSemaphoreGive(s_lock);
+        cloud_sync_notify_state_changed();
+        break;
+
+    case WEBSOCKET_EVENT_DISCONNECTED:
+        ESP_LOGW(TAG, "WebSocket disconnected — HTTP fallback active until reconnect");
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_ws_connected = false;
+        s_ws_rx_len = 0;
+        s_ws_rx_buf[0] = '\0';
+        xSemaphoreGive(s_lock);
+        break;
+
+    case WEBSOCKET_EVENT_ERROR:
+        ESP_LOGW(TAG, "WebSocket error event");
+        break;
+
+    case WEBSOCKET_EVENT_DATA:
+        if (data == NULL || data->data_ptr == NULL || data->data_len <= 0) {
+            break;
+        }
+        /* Text frames (opcode 0x01) or continuation frames (opcode 0x00) */
+        if (data->op_code == 0x01 || data->op_code == 0x00) {
+            if (data->payload_offset == 0) {
+                s_ws_rx_len = 0;
+                s_ws_rx_buf[0] = '\0';
+            }
+            size_t avail = sizeof(s_ws_rx_buf) - 1U - s_ws_rx_len;
+            size_t copy_len = (size_t)data->data_len < avail ? (size_t)data->data_len : avail;
+            if (copy_len > 0) {
+                memcpy(s_ws_rx_buf + s_ws_rx_len, data->data_ptr, copy_len);
+                s_ws_rx_len += copy_len;
+                s_ws_rx_buf[s_ws_rx_len] = '\0';
+            }
+            if ((data->payload_offset + data->data_len) >= data->payload_len && s_ws_rx_len > 0) {
+                handle_ws_text_frame(s_ws_rx_buf);
+                s_ws_rx_len = 0;
+                s_ws_rx_buf[0] = '\0';
+            }
+        }
+        break;
+
+    default:
+        break;
+    }
+}
+
+static void build_ws_uri(char *out_uri, size_t out_size)
+{
+    const char *base = ARAWMATIC_CLOUD_BASE_URL;
+    if (strncmp(base, "https://", 8) == 0) {
+        snprintf(out_uri, out_size, "wss://%s/api/ws/device", base + 8);
+    } else if (strncmp(base, "http://", 7) == 0) {
+        snprintf(out_uri, out_size, "ws://%s/api/ws/device", base + 7);
+    } else {
+        snprintf(out_uri, out_size, "wss://%s/api/ws/device", base);
+    }
+}
+
+static void ensure_ws_started(bool wifi_connected)
+{
+    if (!wifi_connected) {
+        if (s_ws != NULL && s_ws_started) {
+            (void)esp_websocket_client_stop(s_ws);
+            s_ws_started = false;
+            xSemaphoreTake(s_lock, portMAX_DELAY);
+            s_ws_connected = false;
+            xSemaphoreGive(s_lock);
+        }
+        return;
+    }
+
+    if (s_ws == NULL) {
+        build_ws_uri(s_ws_uri, sizeof(s_ws_uri));
+        snprintf(s_ws_headers, sizeof(s_ws_headers),
+                 "X-Device-Key: %s\r\n", ARAWMATIC_DEVICE_API_KEY);
+
+        esp_websocket_client_config_t ws_cfg = {
+            .uri = s_ws_uri,
+            .headers = s_ws_headers,
+            .crt_bundle_attach = esp_crt_bundle_attach,
+            .reconnect_timeout_ms = 5000,
+            .network_timeout_ms = 10000,
+            .ping_interval_sec = 25,
+            .task_stack = 6144,
+            .buffer_size = 1024,
+        };
+        s_ws = esp_websocket_client_init(&ws_cfg);
+        if (s_ws == NULL) {
+            ESP_LOGE(TAG, "esp_websocket_client_init failed");
+            return;
+        }
+        (void)esp_websocket_register_events(
+            s_ws, WEBSOCKET_EVENT_ANY, websocket_event_handler, NULL);
+    }
+
+    if (!s_ws_started) {
+        esp_err_t err = esp_websocket_client_start(s_ws);
+        if (err == ESP_OK) {
+            s_ws_started = true;
+            ESP_LOGI(TAG, "Starting WebSocket -> %s", s_ws_uri);
+        } else {
+            ESP_LOGW(TAG, "esp_websocket_client_start failed: %s", esp_err_to_name(err));
+        }
+    }
+}
 
 static esp_err_t http_event_handler(esp_http_client_event_t *evt)
 {
@@ -117,7 +286,39 @@ static int perform_post_json(const char *path, const char *json_body, char *out_
     return status;
 }
 
-static void flush_queued_alerts(void)
+static char *build_telemetry_json(const arawmatic_telemetry_t *tel, const char *ack_id, bool include_ws_type)
+{
+    cJSON *root = cJSON_CreateObject();
+    if (root == NULL) {
+        return NULL;
+    }
+    if (include_ws_type) {
+        cJSON_AddStringToObject(root, "type", "telemetry");
+    }
+    cJSON_AddNumberToObject(root, "mode", (int)tel->mode);
+    cJSON_AddNumberToObject(root, "actuator_bits", (int)tel->actuator_bits);
+    cJSON_AddNumberToObject(root, "fault_flags", (int)tel->fault_flags);
+    cJSON_AddNumberToObject(root, "batch_id", (int)(tel->batch_id > 0 ? tel->batch_id : 5));
+    cJSON_AddNumberToObject(root, "resting_cycles", (int)tel->resting_cycles);
+    cJSON_AddNumberToObject(root, "elapsed_sec", (double)tel->elapsed_sec);
+    cJSON_AddNumberToObject(root, "remaining_sec", (double)tel->remaining_sec);
+    cJSON_AddNumberToObject(root, "temp_c", tel->temp_c);
+    cJSON_AddNumberToObject(root, "humidity_rh", tel->humidity_rh);
+    cJSON_AddNumberToObject(root, "gas_res_ohm", tel->gas_res_ohm);
+    cJSON_AddNumberToObject(root, "moisture_pct", tel->moisture_pct);
+    cJSON_AddNumberToObject(root, "thermal_min_c", tel->thermal_min_c);
+    cJSON_AddNumberToObject(root, "thermal_avg_c", tel->thermal_avg_c);
+    cJSON_AddNumberToObject(root, "thermal_max_c", tel->thermal_max_c);
+    if (ack_id != NULL && ack_id[0] != '\0') {
+        cJSON_AddStringToObject(root, "ack_command_id", ack_id);
+    }
+
+    char *body = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    return body;
+}
+
+static void flush_queued_alerts(bool use_ws)
 {
     for (;;) {
         queued_alert_t item;
@@ -138,6 +339,9 @@ static void flush_queued_alerts(void)
         if (root == NULL) {
             break;
         }
+        if (use_ws) {
+            cJSON_AddStringToObject(root, "type", "alert");
+        }
         cJSON_AddNumberToObject(root, "alert_type", (int)item.type);
         if (item.value_c > 0.1f) {
             cJSON_AddNumberToObject(root, "value_c", item.value_c);
@@ -148,8 +352,13 @@ static void flush_queued_alerts(void)
         char *body = cJSON_PrintUnformatted(root);
         cJSON_Delete(root);
         if (body != NULL) {
-            int status = perform_post_json("/api/alert", body, NULL, 0);
-            ESP_LOGI(TAG, "Alert POST type=%d status=%d", (int)item.type, status);
+            if (use_ws && s_ws != NULL && esp_websocket_client_is_connected(s_ws)) {
+                int sent = esp_websocket_client_send_text(s_ws, body, (int)strlen(body), pdMS_TO_TICKS(2000));
+                ESP_LOGI(TAG, "Alert WS type=%d bytes=%d", (int)item.type, sent);
+            } else {
+                int status = perform_post_json("/api/alert", body, NULL, 0);
+                ESP_LOGI(TAG, "Alert POST type=%d status=%d", (int)item.type, status);
+            }
             cJSON_free(body);
         }
     }
@@ -159,42 +368,41 @@ static void sync_telemetry_once(void)
 {
     app_state_t st;
     app_state_get(&st);
+    ensure_ws_started(st.wifi_connected);
     if (!st.wifi_connected) {
         return;
     }
 
     char ack_id[48] = "";
+    bool ws_ready = false;
     xSemaphoreTake(s_lock, portMAX_DELAY);
     if (s_ack_cmd_id[0] != '\0') {
         strlcpy(ack_id, s_ack_cmd_id, sizeof(ack_id));
     }
+    ws_ready = s_ws_connected && s_ws != NULL && esp_websocket_client_is_connected(s_ws);
     xSemaphoreGive(s_lock);
 
-    cJSON *root = cJSON_CreateObject();
-    if (root == NULL) {
-        return;
-    }
-    const arawmatic_telemetry_t *tel = &st.telemetry;
-    cJSON_AddNumberToObject(root, "mode", (int)tel->mode);
-    cJSON_AddNumberToObject(root, "actuator_bits", (int)tel->actuator_bits);
-    cJSON_AddNumberToObject(root, "fault_flags", (int)tel->fault_flags);
-    cJSON_AddNumberToObject(root, "batch_id", (int)(tel->batch_id > 0 ? tel->batch_id : 5));
-    cJSON_AddNumberToObject(root, "resting_cycles", (int)tel->resting_cycles);
-    cJSON_AddNumberToObject(root, "elapsed_sec", (double)tel->elapsed_sec);
-    cJSON_AddNumberToObject(root, "remaining_sec", (double)tel->remaining_sec);
-    cJSON_AddNumberToObject(root, "temp_c", tel->temp_c);
-    cJSON_AddNumberToObject(root, "humidity_rh", tel->humidity_rh);
-    cJSON_AddNumberToObject(root, "gas_res_ohm", tel->gas_res_ohm);
-    cJSON_AddNumberToObject(root, "moisture_pct", tel->moisture_pct);
-    cJSON_AddNumberToObject(root, "thermal_min_c", tel->thermal_min_c);
-    cJSON_AddNumberToObject(root, "thermal_avg_c", tel->thermal_avg_c);
-    cJSON_AddNumberToObject(root, "thermal_max_c", tel->thermal_max_c);
-    if (ack_id[0] != '\0') {
-        cJSON_AddStringToObject(root, "ack_command_id", ack_id);
+    if (ws_ready) {
+        char *ws_body = build_telemetry_json(&st.telemetry, ack_id, true);
+        if (ws_body != NULL) {
+            int sent = esp_websocket_client_send_text(s_ws, ws_body, (int)strlen(ws_body), pdMS_TO_TICKS(2000));
+            cJSON_free(ws_body);
+            if (sent >= 0) {
+                xSemaphoreTake(s_lock, portMAX_DELAY);
+                s_has_synced = true;
+                s_last_sync_us = esp_timer_get_time();
+                if (ack_id[0] != '\0' && strcmp(s_ack_cmd_id, ack_id) == 0) {
+                    s_ack_cmd_id[0] = '\0';
+                }
+                xSemaphoreGive(s_lock);
+                flush_queued_alerts(true);
+                return;
+            }
+        }
     }
 
-    char *body = cJSON_PrintUnformatted(root);
-    cJSON_Delete(root);
+    /* Automatic HTTPS fallback when WebSocket is disconnected */
+    char *body = build_telemetry_json(&st.telemetry, ack_id, false);
     if (body == NULL) {
         return;
     }
@@ -215,35 +423,19 @@ static void sync_telemetry_once(void)
         cJSON *parsed = cJSON_Parse(resp);
         if (parsed != NULL) {
             cJSON *cmd_obj = cJSON_GetObjectItem(parsed, "command");
-            if (cJSON_IsObject(cmd_obj)) {
-                cJSON *id_item = cJSON_GetObjectItem(cmd_obj, "id");
-                cJSON *type_item = cJSON_GetObjectItem(cmd_obj, "cmd_type");
-                if (cJSON_IsString(id_item) && cJSON_IsNumber(type_item)) {
-                    xSemaphoreTake(s_lock, portMAX_DELAY);
-                    if (!s_has_pending_cmd && strcmp(s_ack_cmd_id, id_item->valuestring) != 0) {
-                        memset(&s_pending_cmd, 0, sizeof(s_pending_cmd));
-                        s_pending_cmd.cmd_type = (uint8_t)type_item->valueint;
-                        s_has_pending_cmd = true;
-                        strlcpy(s_ack_cmd_id, id_item->valuestring, sizeof(s_ack_cmd_id));
-                        ESP_LOGI(TAG, "Received remote command type=%d id=%s",
-                                 (int)s_pending_cmd.cmd_type, id_item->valuestring);
-                    }
-                    xSemaphoreGive(s_lock);
-                }
-            }
+            handle_incoming_command_json(cmd_obj);
             cJSON_Delete(parsed);
         }
     } else if (status > 0) {
         ESP_LOGW(TAG, "Telemetry POST returned HTTP %d", status);
     }
 
-    flush_queued_alerts();
+    flush_queued_alerts(false);
 }
 
 static void cloud_sync_task(void *arg)
 {
     (void)arg;
-    /* Let Wi-Fi settle briefly at boot before first TLS handshake */
     vTaskDelay(pdMS_TO_TICKS(1500));
 
     for (;;) {
@@ -275,7 +467,7 @@ esp_err_t cloud_sync_init(void)
         }
     }
 
-    ESP_LOGI(TAG, "Live HTTPS cloud sync ready (%s)", ARAWMATIC_CLOUD_BASE_URL);
+    ESP_LOGI(TAG, "Live WebSocket + HTTPS cloud sync ready (%s)", ARAWMATIC_CLOUD_BASE_URL);
     return ESP_OK;
 }
 
