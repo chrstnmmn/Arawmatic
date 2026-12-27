@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   CommandType,
   DryerMode,
@@ -69,6 +69,7 @@ export function LiveScreen({
   const [checkingConn, setCheckingConn] = useState(false);
   const [stopModalOpen, setStopModalOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const preflightMaxRef = useRef(0);
 
   const controlsLocked = state.offline || busy;
   const acidityKey = getAcidityStatus(state.mode, state.gasResOhm);
@@ -178,10 +179,18 @@ export function LiveScreen({
 
   const elapsedParts = splitDaysHoursMins(state.elapsedSec);
   const remainingParts = splitDaysHoursMins(state.remainingSec);
-  const preflightDoneCount = Math.min(
-    5,
-    Math.max(0, state.preflightMask === 31 ? 5 : state.elapsedSec)
-  );
+  // Derive progress from the pass mask (authoritative), not elapsedSec, which can
+  // be overwritten by periodic telemetry. Keep it monotonic within a pre-flight run
+  // so the bar never jumps backwards between steps.
+  let maskDone = 0;
+  while (maskDone < 5 && (state.preflightMask & (1 << maskDone)) !== 0) maskDone++;
+  if (state.mode !== DryerMode.PREFLIGHT) {
+    preflightMaxRef.current = 0;
+  } else if (maskDone > preflightMaxRef.current) {
+    preflightMaxRef.current = maskDone;
+  }
+  const preflightDoneCount =
+    state.mode === DryerMode.PREFLIGHT ? preflightMaxRef.current : maskDone;
   const aerationRemSec = Math.min(1800, Math.max(0, state.remainingSec));
   const cooldownRemSec = Math.min(300, Math.max(0, state.remainingSec));
 

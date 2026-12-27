@@ -464,11 +464,7 @@ static void update_preflight_step_visuals(uint8_t done_count)
                                       : (uint8_t)((1U << done_count) - 1U);
     app_state_set_preflight(done_count, mask);
 
-    app_state_t st;
-    app_state_get(&st);
-    st.telemetry.elapsed_sec = done_count;
-    st.telemetry.remaining_sec = (done_count < 5U) ? (5U - done_count) : 0U;
-    app_state_set_telemetry(&st.telemetry);
+    demo_simulator_set_preflight_progress(done_count);
     cloud_sync_notify_state_changed();
 }
 

@@ -205,6 +205,14 @@ void demo_simulator_set_mode(arawmatic_mode_t mode)
     apply_mode_defaults(mode);
 }
 
+void demo_simulator_set_preflight_progress(uint8_t done_count)
+{
+    if (done_count > 5U) done_count = 5U;
+    s_tel.elapsed_sec = done_count;
+    s_tel.remaining_sec = 5U - done_count;
+    app_state_set_telemetry(&s_tel);
+}
+
 void demo_simulator_trigger_hotspot(void)
 {
     s_rested_once = false;
