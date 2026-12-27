@@ -221,7 +221,6 @@ export function HistoryScreen({ language }: HistoryScreenProps) {
     <main className="app-main">
       <section className="panel">
         <div className="phase-header">
-          <ChartIcon size={24} color="var(--sig-amber)" />
           <div className="phase-header-text">
             <h1 className="phase-title">{s.historyTitle}</h1>
             {selectedBatch && (
@@ -230,6 +229,7 @@ export function HistoryScreen({ language }: HistoryScreenProps) {
               </p>
             )}
           </div>
+          <ChartIcon size={24} color="var(--sig-amber)" />
         </div>
 
         <div className="seg-tabs-3" role="tablist">

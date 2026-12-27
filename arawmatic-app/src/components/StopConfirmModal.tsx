@@ -42,10 +42,10 @@ export function StopConfirmModal({
     >
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="phase-header">
-          <AlertIcon size={24} color="var(--sig-danger)" />
-          <h2 id="stop-modal-title" className="phase-title">
+          <h2 id="stop-modal-title" className="phase-title" style={{ flex: 1, minWidth: 0 }}>
             {title}
           </h2>
+          <AlertIcon size={24} color="var(--sig-danger)" />
         </div>
         <p className="muted-text">{body}</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>

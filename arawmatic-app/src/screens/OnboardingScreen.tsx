@@ -122,11 +122,11 @@ export function OnboardingScreen({
           onSubmit={handleSubmit}
           style={{ display: "flex", flexDirection: "column", gap: 12 }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <QrIcon size={18} color="var(--tx-muted)" />
+          <div className="edge-row">
             <label htmlFor="pairing-token" className="label-caps">
               {s.pairTokenLabel}
             </label>
+            <QrIcon size={18} color="var(--tx-muted)" />
           </div>
 
           <input
@@ -159,9 +159,9 @@ export function OnboardingScreen({
       </div>
 
       <div className="panel" style={{ gap: 10 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <ShareIcon size={18} color="var(--tx-secondary)" />
+        <div className="edge-row">
           <h2 className="section-title">{s.installTitle}</h2>
+          <ShareIcon size={18} color="var(--tx-secondary)" />
         </div>
 
         {standalone ? (

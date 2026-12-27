@@ -72,23 +72,33 @@ export function AlertsDrawer({
                   : "var(--sig-cool)";
               return (
                 <div key={a.id} className="card" style={{ gap: 4 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <div className="edge-row">
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "baseline",
+                        gap: 6,
+                        minWidth: 0,
+                        flex: 1,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 700,
+                          color: "var(--tx-primary)",
+                        }}
+                      >
+                        {language === "tl_en" ? a.titleTl : a.titleEn}
+                      </span>
+                      <span className="small-dim">• {formatAlertTime(a.createdAt)}</span>
+                    </div>
                     {isOk ? (
                       <CheckIcon size={16} color={iconColor} />
                     ) : (
                       <AlertIcon size={16} color={iconColor} />
                     )}
-                    <span
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 700,
-                        color: "var(--tx-primary)",
-                        flex: 1,
-                      }}
-                    >
-                      {language === "tl_en" ? a.titleTl : a.titleEn}
-                    </span>
-                    <span className="small-dim">{formatAlertTime(a.createdAt)}</span>
                   </div>
                   <span className="small-dim">
                     {language === "tl_en" ? a.bodyTl : a.bodyEn}

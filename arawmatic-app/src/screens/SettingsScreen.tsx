@@ -236,13 +236,13 @@ export function SettingsScreen({
       {/* Paired Unit */}
       <section className="panel">
         <div className="phase-header">
-          <QrIcon size={22} color="var(--tx-secondary)" />
           <div className="phase-header-text">
             <h2 className="section-title">{s.settingsUnitTitle}</h2>
             <p className="small-dim">
               {state.unitName} — {state.farmName}
             </p>
           </div>
+          <QrIcon size={22} color="var(--tx-secondary)" />
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -264,15 +264,15 @@ export function SettingsScreen({
         </div>
 
         {showInstallTip && (
-          <div className="card" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <ShareIcon size={18} color="var(--tx-secondary)" />
-            <span className="small-dim">
+          <div className="card edge-row" style={{ flexDirection: "row" }}>
+            <span className="small-dim" style={{ flex: 1 }}>
               {isIosDevice()
                 ? s.installIosStep
                 : installPrompt
                   ? s.installAndroidStep
                   : s.installAndroidMenuStep}
             </span>
+            <ShareIcon size={18} color="var(--tx-secondary)" />
           </div>
         )}
       </section>
@@ -287,10 +287,6 @@ export function SettingsScreen({
         }
       >
         <div className="phase-header">
-          <LockIcon
-            size={22}
-            color={demoUnlocked || state.isDemo ? "var(--tx-inverse)" : "var(--tx-secondary)"}
-          />
           <div className="phase-header-text">
             <h2
               className="section-title"
@@ -305,6 +301,10 @@ export function SettingsScreen({
               {demoUnlocked || state.isDemo ? s.demoCardSubActive : s.demoCardSubLocked}
             </p>
           </div>
+          <LockIcon
+            size={22}
+            color={demoUnlocked || state.isDemo ? "var(--tx-inverse)" : "var(--tx-secondary)"}
+          />
         </div>
 
         {!demoUnlocked ? (
@@ -398,10 +398,10 @@ export function SettingsScreen({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="phase-header">
-              <LockIcon size={22} color="var(--sig-amber)" />
-              <h2 id="demo-pin-title" className="phase-title">
+              <h2 id="demo-pin-title" className="phase-title" style={{ flex: 1, minWidth: 0 }}>
                 {s.demoPinModalTitle}
               </h2>
+              <LockIcon size={22} color="var(--sig-amber)" />
             </div>
             <p className="muted-text">{s.demoPinModalSub}</p>
             <input

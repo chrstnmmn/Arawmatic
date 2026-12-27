@@ -167,8 +167,8 @@ export function ThermalCanvas({
       />
       {maxC >= HOTSPOT_LIMIT_C && (
         <div className="thermal-hotspot-badge">
-          <AlertIcon size={13} color="var(--sig-danger)" />
           <span>{hotspotAlertText}</span>
+          <AlertIcon size={13} color="var(--sig-danger)" />
         </div>
       )}
       {probe && probeText && (

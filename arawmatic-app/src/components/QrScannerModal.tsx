@@ -138,8 +138,8 @@ export function QrScannerModal({
     >
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="phase-header">
+          <h2 className="phase-title" style={{ flex: 1, minWidth: 0 }}>{title}</h2>
           <QrIcon size={22} color="var(--sig-amber)" />
-          <h2 className="phase-title">{title}</h2>
         </div>
 
         {errorMsg ? (

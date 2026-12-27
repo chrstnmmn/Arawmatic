@@ -236,12 +236,12 @@ export function LiveScreen({
           <section className="panel-tight" role="alert">
             <div className="panel-body">
               <div className="phase-header">
-                <PowerIcon size={22} color="var(--sig-danger)" />
                 <div className="phase-header-text">
                   <h1 className="phase-title" style={{ color: "var(--sig-danger)", fontSize: 17 }}>
                     {s.offlineHmiTitle}
                   </h1>
                 </div>
+                <PowerIcon size={22} color="var(--sig-danger)" />
               </div>
 
               <p className="phase-sub">{s.offlineHmiSub}</p>
@@ -296,8 +296,8 @@ export function LiveScreen({
 
           <section className="panel" style={{ gap: 10 }}>
             <div className="offline-lock-row">
-              <LockIcon size={16} color="var(--tx-secondary)" />
               <span>{s.offlineLockedTitle}</span>
+              <LockIcon size={16} color="var(--tx-secondary)" />
             </div>
             <ActionButton
               variant="secondary"
@@ -339,12 +339,12 @@ export function LiveScreen({
       <section className="panel-tight">
         <div className="panel-body">
           <div className="phase-header">
-            {hdr.icon}
             <div className="phase-header-text">
               <span className="phase-eyebrow">{hdr.eyebrow}</span>
               <h1 className="phase-title">{hdr.title}</h1>
               <p className="phase-sub">{hdr.sub}</p>
             </div>
+            {hdr.icon}
           </div>
 
           {/* M02 IDLE — Plain large bold numbers (NO circular rings!) */}
@@ -607,30 +607,30 @@ export function LiveScreen({
                 { label: s.preflightItems[3], failed: (state.faultFlags & FaultBit.MLX90640) !== 0 },
               ].map((row) => (
                 <div key={row.label} className="check-row">
-                  <div className="check-left">
-                    {row.failed ? (
-                      <AlertIcon size={16} color="var(--sig-danger)" />
-                    ) : (
-                      <CheckIcon size={16} color="var(--sig-ok)" />
-                    )}
-                    <span>{row.label}</span>
+                  <div className="fault-row-text">
+                    <span className="fault-row-label">{row.label}</span>
+                    <span
+                      className="check-status"
+                      style={{ color: row.failed ? "var(--sig-danger)" : "var(--sig-ok)" }}
+                    >
+                      {row.failed ? s.preflightFailed : s.preflightOk}
+                    </span>
                   </div>
-                  <span
-                    className="check-status"
-                    style={{ color: row.failed ? "var(--sig-danger)" : "var(--sig-ok)" }}
-                  >
-                    {row.failed ? s.preflightFailed : s.preflightOk}
-                  </span>
+                  {row.failed ? (
+                    <AlertIcon size={16} color="var(--sig-danger)" />
+                  ) : (
+                    <CheckIcon size={16} color="var(--sig-ok)" />
+                  )}
                 </div>
               ))}
               <div className="check-row">
-                <div className="check-left">
-                  <AlertIcon size={16} color="var(--sig-amber)" />
-                  <span>{s.preflightItems[4]}</span>
+                <div className="fault-row-text">
+                  <span className="fault-row-label">{s.preflightItems[4]}</span>
+                  <span className="check-status" style={{ color: "var(--sig-amber)" }}>
+                    {s.preflightLockedOff}
+                  </span>
                 </div>
-                <span className="check-status" style={{ color: "var(--sig-amber)" }}>
-                  {s.preflightLockedOff}
-                </span>
+                <AlertIcon size={16} color="var(--sig-amber)" />
               </div>
               {faultKeys.length === 0 && (
                 <span className="small-dim">{s.faults.mlx90640}</span>

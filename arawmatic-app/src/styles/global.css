@@ -282,11 +282,17 @@ button {
   background-color: var(--divider-hairline);
 }
 
-/* Phase Header inside unified panel (bare icon!) */
+/* Phase Header inside unified panel (text left, bare icon right edge — matches HMI) */
 .phase-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--sp-md);
+  width: 100%;
+}
+
+.phase-header > svg {
+  flex-shrink: 0;
 }
 
 .phase-header-text {
@@ -829,13 +835,18 @@ button {
   color: var(--tx-dim);
 }
 
-/* Banners */
+/* Banners (text left, bare icon right edge — matches HMI) */
 .banner {
   border-radius: var(--r-card);
   padding: 12px 14px;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.banner > svg {
+  flex-shrink: 0;
 }
 
 .banner--danger {
@@ -1063,7 +1074,8 @@ button {
   font-weight: 700;
   display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .thermal-probe-badge {
@@ -1169,10 +1181,43 @@ button {
 .offline-lock-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--tx-primary);
+}
+
+.offline-lock-row > svg {
+  flex-shrink: 0;
+}
+
+.edge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.edge-row > svg {
+  flex-shrink: 0;
+}
+
+.fault-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.fault-row-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .actuator-item--dim {

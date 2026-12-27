@@ -1,5 +1,5 @@
 // Arawmatic Service Worker — offline app shell caching + Web Push alerts & deep links.
-const CACHE_NAME = "arawmatic-shell-v2";
+const CACHE_NAME = "arawmatic-shell-v3";
 const SHELL_ASSETS = [
   "/",
   "/manifest.webmanifest",

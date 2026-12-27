@@ -21,19 +21,19 @@ export function ThermalScreen({ state, language }: ThermalScreenProps) {
     <main className="app-main">
       {state.offline && (
         <div className="banner banner--danger" role="alert">
-          <WifiOffIcon size={18} color="var(--sig-danger)" />
-          <span className="banner-title">
+          <span className="banner-title" style={{ flex: 1, minWidth: 0 }}>
             {s.thermalOfflineBanner(s.updatedAgo(state.lastSeenSec))}
           </span>
+          <WifiOffIcon size={18} color="var(--sig-danger)" />
         </div>
       )}
       <section className="panel">
         <div className="phase-header">
-          <ThermalIcon size={24} color={tripped ? "var(--sig-danger)" : "var(--sig-amber)"} />
           <div className="phase-header-text">
             <h1 className="phase-title">{s.thermalTitle}</h1>
             <p className="phase-sub">{s.thermalSub}</p>
           </div>
+          <ThermalIcon size={24} color={tripped ? "var(--sig-danger)" : "var(--sig-amber)"} />
         </div>
 
         <ThermalCanvas
@@ -87,17 +87,17 @@ export function ThermalScreen({ state, language }: ThermalScreenProps) {
       </div>
 
       <div className={`banner ${tripped ? "banner--danger" : "banner--ok"}`}>
-        {tripped ? (
-          <AlertIcon size={20} color="var(--sig-danger)" />
-        ) : (
-          <CheckIcon size={20} color="var(--sig-ok)" />
-        )}
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
           <span className="banner-title">{s.thermalInterlockTitle}</span>
           <span className="banner-sub" style={{ color: tripped ? "#f6d5d2" : "#d6efe0" }}>
             {tripped ? s.thermalInterlockTrip : s.thermalInterlockSafe}
           </span>
         </div>
+        {tripped ? (
+          <AlertIcon size={20} color="var(--sig-danger)" />
+        ) : (
+          <CheckIcon size={20} color="var(--sig-ok)" />
+        )}
       </div>
     </main>
   );
