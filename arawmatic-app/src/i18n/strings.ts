@@ -9,7 +9,7 @@ export const STRINGS = {
     navSettings: "Settings",
     statusLive: "Live",
     statusOffline: "Offline",
-    statusHmiOff: "HMI Offline • Unit Off",
+    statusHmiOff: "Dryer Offline • Turned Off",
     statusDemo: "Demo Mode",
     updatedAgo: (sec: number) =>
       sec < 5 ? "Just now" : sec < 60 ? `${sec}s ago` : `${Math.floor(sec / 60)}m ago`,
@@ -167,24 +167,24 @@ export const STRINGS = {
     stopModalConfirm: "YES, STOP",
     stopModalConfirmSub: "Cool Down Safely",
 
-    // Offline / HMI Powered Off (M09b)
+    // Offline / Dryer Is Off (M09b)
     offlineTitle: "Dryer Offline — Controls Locked",
     offlineBody: (sec: number) =>
       `Last update ${sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m`} ago. Drying continues locally on the unit if power is on.`,
-    offlineHmiTitle: '7" HMI Powered Off',
+    offlineHmiTitle: "The Dryer Is Off",
     offlineHmiSub:
-      'The 7" Arawmatic display stopped sending heartbeats. Check unit power or farm Wi-Fi. Auto-reconnects when powered back on.',
-    offlineNoHeartbeat: (ago: string) => `No heartbeat • Last seen ${ago}`,
+      "Arawmatic #01 is currently turned off or unplugged. Check the power switch or farm Wi-Fi. The app will reconnect automatically once it turns back on.",
+    offlineNoHeartbeat: (ago: string) => `No signal • Last seen ${ago}`,
     offlineLastKnown: (ago: string) => `LAST KNOWN STATE (${ago})`,
-    offlineConnLabel: "HMI Connection",
-    offlineConnValue: "Offline (No Power)",
+    offlineConnLabel: "Dryer Status",
+    offlineConnValue: "Off (No Power)",
     offlineLastModeLabel: "Last Mode",
-    offlineLockedTitle: "Remote controls locked (HMI Off)",
-    offlineControlsBtn: "CONTROLS UNAVAILABLE (UNIT OFF)",
+    offlineLockedTitle: "Remote controls locked while off",
+    offlineControlsBtn: "DRYER IS OFF — CONTROLS LOCKED",
     offlineRetryBtn: "CHECK CONNECTION",
     offlineCheckingBtn: "CHECKING...",
-    offlineAutoListen: "Listening for HMI heartbeat automatically...",
-    thermalOfflineBanner: (ago: string) => `HMI offline — cached frame from ${ago}`,
+    offlineAutoListen: "Waiting for dryer to turn back on...",
+    thermalOfflineBanner: (ago: string) => `Dryer is off — last view from ${ago}`,
 
     // Thermal Screen (M06)
     thermalTitle: "Thermal Map",
@@ -276,7 +276,7 @@ export const STRINGS = {
     navSettings: "Settings",
     statusLive: "Live",
     statusOffline: "Offline",
-    statusHmiOff: "HMI Offline • Nakapatay",
+    statusHmiOff: "Offline • Nakapatay ang Dryer",
     statusDemo: "Demo Mode",
     updatedAgo: (sec: number) =>
       sec < 5 ? "Ngayon lang" : sec < 60 ? `${sec}s nakalipas` : `${Math.floor(sec / 60)}m nakalipas`,
@@ -434,24 +434,24 @@ export const STRINGS = {
     stopModalConfirm: "OO, I-STOP",
     stopModalConfirmSub: "Palamigin nang Ligtas",
 
-    // Offline / HMI Powered Off (M09b)
+    // Offline / Dryer Is Off (M09b)
     offlineTitle: "Offline ang Dryer — Naka-lock ang Controls",
     offlineBody: (sec: number) =>
       `Huling update ${sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m`} ang nakalipas. Tuloy pa rin ang pagtuyo sa dryer kung may kuryente.`,
-    offlineHmiTitle: 'Nakapatay ang 7" HMI',
+    offlineHmiTitle: "Nakapatay ang Dryer",
     offlineHmiSub:
-      'Tumigil ang heartbeat ng 7" Arawmatic screen. I-check ang kuryente o Wi-Fi. Kusa itong kokonekta kapag binuksan muli.',
-    offlineNoHeartbeat: (ago: string) => `Walang heartbeat • ${ago}`,
+      "Nakapatay o nakabunot ang Arawmatic #01 sa ngayon. I-check ang switch o Wi-Fi. Kusa itong kokonekta kapag binuksan muli.",
+    offlineNoHeartbeat: (ago: string) => `Walang signal • ${ago}`,
     offlineLastKnown: (ago: string) => `HULING READING (${ago})`,
-    offlineConnLabel: "Koneksyon ng HMI",
-    offlineConnValue: "Offline (Walang Power)",
+    offlineConnLabel: "Status ng Dryer",
+    offlineConnValue: "Nakapatay (No Power)",
     offlineLastModeLabel: "Huling Mode",
-    offlineLockedTitle: "Naka-lock ang controls (HMI Off)",
-    offlineControlsBtn: "HINDI MAGAGAMIT (NAKAPATAY)",
+    offlineLockedTitle: "Naka-lock ang controls habang patay",
+    offlineControlsBtn: "NAKAPATAY ANG DRYER — NAKA-LOCK",
     offlineRetryBtn: "I-CHECK ANG KONEKSYON",
     offlineCheckingBtn: "TINITINGNAN...",
-    offlineAutoListen: "Naghihintay ng heartbeat mula sa HMI...",
-    thermalOfflineBanner: (ago: string) => `Offline ang HMI — huling kuha ${ago}`,
+    offlineAutoListen: "Naghihintay na bumukas muli ang dryer...",
+    thermalOfflineBanner: (ago: string) => `Nakapatay ang dryer — huling kuha ${ago}`,
 
     // Thermal Screen (M06)
     thermalTitle: "Thermal Map",
