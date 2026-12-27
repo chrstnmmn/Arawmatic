@@ -31,6 +31,8 @@ typedef struct {
 esp_err_t   wifi_manager_init(void);
 esp_err_t   wifi_manager_scan(void);
 esp_err_t   wifi_manager_connect(const char *ssid, const char *password);
+esp_err_t   wifi_manager_connect_saved(const char *ssid);
+bool        wifi_manager_is_saved_ssid(const char *ssid);
 esp_err_t   wifi_manager_forget(void);
 void        wifi_manager_tick(void);
 

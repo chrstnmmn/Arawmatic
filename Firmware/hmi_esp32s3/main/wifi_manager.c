@@ -11,18 +11,35 @@
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "nvs.h"
 
 static const char *TAG = "wifi_manager";
 
-#define WIFI_RAW_SCAN_MAX     20
-#define WIFI_MAX_RETRIES      3
-#define WIFI_RSSI_POLL_US     (5000000LL)
+#define WIFI_RAW_SCAN_MAX          20
+#define WIFI_MAX_RETRIES           3
+#define WIFI_MAX_SAVED_NETS        4
+#define WIFI_RSSI_POLL_US          (5000000LL)
+#define WIFI_RECONNECT_INTERVAL_US (10000000LL)
+#define WIFI_NVS_NAMESPACE         "arw_wifi"
+#define WIFI_NVS_KEY_NETS          "nets"
+
+typedef struct {
+    char ssid[33];
+    char password[65];
+} saved_wifi_net_t;
 
 static SemaphoreHandle_t s_lock = NULL;
 static bool              s_initialized = false;
 
 static app_wifi_info_t   s_wifi_info;
 static uint32_t          s_state_gen = 0;
+
+static saved_wifi_net_t  s_saved_nets[WIFI_MAX_SAVED_NETS];
+static size_t            s_saved_count = 0;
+static char              s_last_attempt_ssid[33] = "";
+static char              s_last_attempt_pwd[65] = "";
+static char              s_auth_failed_ssid[33] = "";
+static int64_t           s_last_reconnect_us = 0;
 
 static wifi_ap_entry_t   s_scan_aps[WIFI_MANAGER_MAX_APS];
 static size_t            s_scan_count = 0;
@@ -104,6 +121,129 @@ const char *wifi_manager_sec_display(wifi_sec_type_t sec)
     case WIFI_SEC_WPA2: return "WPA2";
     case WIFI_SEC_WPA3: return "WPA3";
     default:            return "WPA2";
+    }
+}
+
+static bool is_auth_failure_reason(uint8_t reason)
+{
+    switch (reason) {
+    case WIFI_REASON_AUTH_FAIL:
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_MIC_FAILURE:
+    case WIFI_REASON_AKMP_INVALID:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static void nvs_write_saved_nets(const saved_wifi_net_t *nets, size_t count)
+{
+    nvs_handle_t h;
+    if (nvs_open(WIFI_NVS_NAMESPACE, NVS_READWRITE, &h) != ESP_OK) {
+        ESP_LOGW(TAG, "nvs_open(%s) failed for write", WIFI_NVS_NAMESPACE);
+        return;
+    }
+    if (count == 0) {
+        (void)nvs_erase_key(h, WIFI_NVS_KEY_NETS);
+    } else {
+        esp_err_t err = nvs_set_blob(h, WIFI_NVS_KEY_NETS, nets, count * sizeof(saved_wifi_net_t));
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "nvs_set_blob failed: %s", esp_err_to_name(err));
+        }
+    }
+    (void)nvs_commit(h);
+    nvs_close(h);
+}
+
+static void nvs_load_saved_nets(void)
+{
+    saved_wifi_net_t loaded[WIFI_MAX_SAVED_NETS];
+    memset(loaded, 0, sizeof(loaded));
+    size_t count = 0;
+
+    nvs_handle_t h;
+    if (nvs_open(WIFI_NVS_NAMESPACE, NVS_READONLY, &h) == ESP_OK) {
+        size_t bytes = sizeof(loaded);
+        if (nvs_get_blob(h, WIFI_NVS_KEY_NETS, loaded, &bytes) == ESP_OK &&
+            bytes >= sizeof(saved_wifi_net_t)) {
+            count = bytes / sizeof(saved_wifi_net_t);
+            if (count > WIFI_MAX_SAVED_NETS) {
+                count = WIFI_MAX_SAVED_NETS;
+            }
+        }
+        nvs_close(h);
+    }
+
+    lock_state();
+    s_saved_count = count;
+    if (count > 0) {
+        memcpy(s_saved_nets, loaded, count * sizeof(saved_wifi_net_t));
+    }
+    unlock_state();
+}
+
+static void nvs_save_net(const char *ssid, const char *password)
+{
+    if (ssid == NULL || ssid[0] == '\0') {
+        return;
+    }
+    const char *pwd = (password != NULL) ? password : "";
+
+    saved_wifi_net_t snap[WIFI_MAX_SAVED_NETS];
+    memset(snap, 0, sizeof(snap));
+    size_t new_count = 0;
+
+    lock_state();
+    strlcpy(snap[0].ssid, ssid, sizeof(snap[0].ssid));
+    strlcpy(snap[0].password, pwd, sizeof(snap[0].password));
+    new_count = 1;
+
+    for (size_t i = 0; i < s_saved_count && new_count < WIFI_MAX_SAVED_NETS; i++) {
+        if (strcmp(s_saved_nets[i].ssid, ssid) == 0) {
+            continue;
+        }
+        snap[new_count++] = s_saved_nets[i];
+    }
+
+    memcpy(s_saved_nets, snap, sizeof(s_saved_nets));
+    s_saved_count = new_count;
+    s_wifi_info.has_saved = true;
+    unlock_state();
+
+    nvs_write_saved_nets(snap, new_count);
+    ESP_LOGI(TAG, "Saved Wi-Fi credentials for '%s' in NVS (%u saved)",
+             ssid, (unsigned)new_count);
+}
+
+static void nvs_clear_saved_nets(void)
+{
+    lock_state();
+    memset(s_saved_nets, 0, sizeof(s_saved_nets));
+    s_saved_count = 0;
+    s_last_attempt_ssid[0] = '\0';
+    s_last_attempt_pwd[0] = '\0';
+    s_auth_failed_ssid[0] = '\0';
+    unlock_state();
+
+    nvs_write_saved_nets(NULL, 0);
+}
+
+static void fill_wifi_config(wifi_config_t *cfg, const char *ssid, const char *password)
+{
+    memset(cfg, 0, sizeof(*cfg));
+    strlcpy((char *)cfg->sta.ssid, ssid, sizeof(cfg->sta.ssid));
+    if (password != NULL && password[0] != '\0') {
+        strlcpy((char *)cfg->sta.password, password, sizeof(cfg->sta.password));
+        cfg->sta.threshold.authmode = (strlen(password) >= 8) ? WIFI_AUTH_WPA_PSK : WIFI_AUTH_WEP;
+        cfg->sta.pmf_cfg.capable = true;
+        cfg->sta.pmf_cfg.required = false;
+        cfg->sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
+    } else {
+        cfg->sta.threshold.authmode = WIFI_AUTH_OPEN;
+        cfg->sta.pmf_cfg.capable = false;
+        cfg->sta.pmf_cfg.required = false;
     }
 }
 
@@ -387,17 +527,34 @@ static void wifi_event_handler(void *arg,
                     ESP_LOGW(TAG, "Wi-Fi disconnected (reason=%u), retry %u/%u",
                              (unsigned)reason, (unsigned)s_retry_count, (unsigned)s_max_retries);
                 } else {
+                    bool is_auth_err = is_auth_failure_reason(reason);
                     s_wifi_info.connected = false;
                     strlcpy(s_wifi_info.ip_addr, "--", sizeof(s_wifi_info.ip_addr));
                     s_wifi_info.rssi_dbm = 0;
-                    if (s_user_connect) {
+                    s_wifi_info.has_saved = (s_saved_count > 0);
+                    if (s_user_connect && is_auth_err) {
+                        s_wifi_info.state = APP_WIFI_FAILED;
+                        strlcpy(s_wifi_info.error_msg, reason_to_msg(reason),
+                                sizeof(s_wifi_info.error_msg));
+                        if (s_wifi_info.ssid[0] != '\0') {
+                            strlcpy(s_auth_failed_ssid, s_wifi_info.ssid,
+                                    sizeof(s_auth_failed_ssid));
+                        }
+                    } else if (s_user_connect && s_saved_count == 0) {
                         s_wifi_info.state = APP_WIFI_FAILED;
                         strlcpy(s_wifi_info.error_msg, reason_to_msg(reason),
                                 sizeof(s_wifi_info.error_msg));
                     } else {
+                        /* Router off / temporary loss: stay DISCONNECTED so tick() auto-reconnects */
                         s_wifi_info.state = APP_WIFI_DISCONNECTED;
                         s_wifi_info.error_msg[0] = '\0';
+                        if (s_saved_count > 0) {
+                            strlcpy(s_wifi_info.ssid, s_saved_nets[0].ssid,
+                                    sizeof(s_wifi_info.ssid));
+                        }
                     }
+                    s_user_connect = false;
+                    s_last_reconnect_us = esp_timer_get_time();
                     mark_connected_in_scan_locked(NULL, 0, false);
                     publish_wifi_info_locked();
                     if (s_pending_scan) {
@@ -405,8 +562,9 @@ static void wifi_event_handler(void *arg,
                         do_pending_scan = true;
                     }
                     unlock_state();
-                    ESP_LOGW(TAG, "Wi-Fi disconnected permanently (reason=%u: %s)",
-                             (unsigned)reason, reason_to_msg(reason));
+                    ESP_LOGW(TAG, "Wi-Fi disconnected (reason=%u: %s), will auto-reconnect=%s",
+                             (unsigned)reason, reason_to_msg(reason),
+                             (s_saved_count > 0 && !is_auth_err) ? "yes" : "no");
                 }
             }
 
@@ -442,8 +600,13 @@ static void wifi_event_handler(void *arg,
         memset(&ap_info, 0, sizeof(ap_info));
         bool have_ap = (esp_wifi_sta_get_ap_info(&ap_info) == ESP_OK);
 
+        char save_ssid[33] = "";
+        char save_pwd[65] = "";
+
         lock_state();
         s_retry_count = 0;
+        s_user_connect = false;
+        s_auth_failed_ssid[0] = '\0';
         s_wifi_info.state = APP_WIFI_CONNECTED;
         s_wifi_info.connected = true;
         s_wifi_info.has_saved = true;
@@ -457,6 +620,10 @@ static void wifi_event_handler(void *arg,
             }
             s_wifi_info.rssi_dbm = ap_info.rssi;
         }
+        strlcpy(save_ssid, s_wifi_info.ssid, sizeof(save_ssid));
+        if (strcmp(s_last_attempt_ssid, save_ssid) == 0) {
+            strlcpy(save_pwd, s_last_attempt_pwd, sizeof(save_pwd));
+        }
         mark_connected_in_scan_locked(s_wifi_info.ssid, s_wifi_info.rssi_dbm, true);
         publish_wifi_info_locked();
         char ssid_log[33];
@@ -465,6 +632,18 @@ static void wifi_event_handler(void *arg,
         strlcpy(ssid_log, s_wifi_info.ssid, sizeof(ssid_log));
         strlcpy(ip_log, s_wifi_info.ip_addr, sizeof(ip_log));
         unlock_state();
+
+        if (save_pwd[0] == '\0') {
+            wifi_config_t cur_cfg;
+            memset(&cur_cfg, 0, sizeof(cur_cfg));
+            if (esp_wifi_get_config(WIFI_IF_STA, &cur_cfg) == ESP_OK &&
+                strcmp((const char *)cur_cfg.sta.ssid, save_ssid) == 0) {
+                strlcpy(save_pwd, (const char *)cur_cfg.sta.password, sizeof(save_pwd));
+            }
+        }
+        if (save_ssid[0] != '\0') {
+            nvs_save_net(save_ssid, save_pwd);
+        }
 
         ESP_LOGI(TAG, "Connected to '%s' IP=%s RSSI=%d dBm",
                  ssid_log, ip_log, rssi_log);
@@ -514,10 +693,34 @@ esp_err_t wifi_manager_init(void)
     uint8_t mac[6] = {0};
     ESP_ERROR_CHECK(esp_wifi_get_mac(WIFI_IF_STA, mac));
 
+    nvs_load_saved_nets();
+
     wifi_config_t saved_cfg;
     memset(&saved_cfg, 0, sizeof(saved_cfg));
-    bool has_saved = (esp_wifi_get_config(WIFI_IF_STA, &saved_cfg) == ESP_OK &&
-                      saved_cfg.sta.ssid[0] != '\0');
+    bool has_esp_saved = (esp_wifi_get_config(WIFI_IF_STA, &saved_cfg) == ESP_OK &&
+                          saved_cfg.sta.ssid[0] != '\0');
+
+    bool has_saved = false;
+    char saved_ssid[33] = "";
+    char saved_pwd[65] = "";
+
+    lock_state();
+    if (s_saved_count > 0 && s_saved_nets[0].ssid[0] != '\0') {
+        has_saved = true;
+        strlcpy(saved_ssid, s_saved_nets[0].ssid, sizeof(saved_ssid));
+        strlcpy(saved_pwd, s_saved_nets[0].password, sizeof(saved_pwd));
+    }
+    unlock_state();
+
+    if (!has_saved && has_esp_saved) {
+        has_saved = true;
+        strlcpy(saved_ssid, (const char *)saved_cfg.sta.ssid, sizeof(saved_ssid));
+        strlcpy(saved_pwd, (const char *)saved_cfg.sta.password, sizeof(saved_pwd));
+        nvs_save_net(saved_ssid, saved_pwd);
+    } else if (has_saved) {
+        fill_wifi_config(&saved_cfg, saved_ssid, saved_pwd);
+        (void)esp_wifi_set_config(WIFI_IF_STA, &saved_cfg);
+    }
 
     lock_state();
     memset(&s_wifi_info, 0, sizeof(s_wifi_info));
@@ -529,9 +732,11 @@ esp_err_t wifi_manager_init(void)
              "%02X:%02X:%02X:%02X:%02X:%02X",
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     if (has_saved) {
-        strlcpy(s_wifi_info.ssid, (const char *)saved_cfg.sta.ssid,
-                sizeof(s_wifi_info.ssid));
+        strlcpy(s_wifi_info.ssid, saved_ssid, sizeof(s_wifi_info.ssid));
+        strlcpy(s_last_attempt_ssid, saved_ssid, sizeof(s_last_attempt_ssid));
+        strlcpy(s_last_attempt_pwd, saved_pwd, sizeof(s_last_attempt_pwd));
     }
+    s_last_reconnect_us = esp_timer_get_time();
     publish_wifi_info_locked();
     unlock_state();
 
@@ -543,7 +748,7 @@ esp_err_t wifi_manager_init(void)
     s_initialized = true;
     ESP_LOGI(TAG, "Wi-Fi STA ready (MAC=%02X:%02X:%02X:%02X:%02X:%02X, saved=%s)",
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
-             has_saved ? (const char *)saved_cfg.sta.ssid : "none");
+             has_saved ? saved_ssid : "none");
     return ESP_OK;
 }
 
@@ -594,20 +799,7 @@ esp_err_t wifi_manager_connect(const char *ssid, const char *password)
     }
 
     wifi_config_t cfg;
-    memset(&cfg, 0, sizeof(cfg));
-    strlcpy((char *)cfg.sta.ssid, ssid, sizeof(cfg.sta.ssid));
-
-    if (password != NULL && password[0] != '\0') {
-        strlcpy((char *)cfg.sta.password, password, sizeof(cfg.sta.password));
-        cfg.sta.threshold.authmode = (strlen(password) >= 8) ? WIFI_AUTH_WPA_PSK : WIFI_AUTH_WEP;
-        cfg.sta.pmf_cfg.capable = true;
-        cfg.sta.pmf_cfg.required = false;
-        cfg.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
-    } else {
-        cfg.sta.threshold.authmode = WIFI_AUTH_OPEN;
-        cfg.sta.pmf_cfg.capable = false;
-        cfg.sta.pmf_cfg.required = false;
-    }
+    fill_wifi_config(&cfg, ssid, password);
 
     bool stop_scan = false;
     bool need_disconnect = false;
@@ -622,8 +814,11 @@ esp_err_t wifi_manager_connect(const char *ssid, const char *password)
                        s_wifi_info.state == APP_WIFI_CONNECTING);
     s_wifi_info.state = APP_WIFI_CONNECTING;
     s_wifi_info.connected = false;
-    s_wifi_info.has_saved = true;
+    s_wifi_info.has_saved = (s_saved_count > 0);
     strlcpy(s_wifi_info.ssid, ssid, sizeof(s_wifi_info.ssid));
+    strlcpy(s_last_attempt_ssid, ssid, sizeof(s_last_attempt_ssid));
+    strlcpy(s_last_attempt_pwd, (password != NULL) ? password : "", sizeof(s_last_attempt_pwd));
+    s_auth_failed_ssid[0] = '\0';
     strlcpy(s_wifi_info.ip_addr, "--", sizeof(s_wifi_info.ip_addr));
     s_wifi_info.rssi_dbm = 0;
     s_wifi_info.error_msg[0] = '\0';
@@ -676,6 +871,48 @@ esp_err_t wifi_manager_connect(const char *ssid, const char *password)
     return err;
 }
 
+bool wifi_manager_is_saved_ssid(const char *ssid)
+{
+    if (ssid == NULL || ssid[0] == '\0') {
+        return false;
+    }
+    bool found = false;
+    lock_state();
+    if (strcmp(s_auth_failed_ssid, ssid) != 0) {
+        for (size_t i = 0; i < s_saved_count; i++) {
+            if (strcmp(s_saved_nets[i].ssid, ssid) == 0) {
+                found = true;
+                break;
+            }
+        }
+    }
+    unlock_state();
+    return found;
+}
+
+esp_err_t wifi_manager_connect_saved(const char *ssid)
+{
+    if (!s_initialized || ssid == NULL || ssid[0] == '\0') {
+        return ESP_ERR_INVALID_ARG;
+    }
+    char pwd[65] = "";
+    bool found = false;
+    lock_state();
+    for (size_t i = 0; i < s_saved_count; i++) {
+        if (strcmp(s_saved_nets[i].ssid, ssid) == 0) {
+            strlcpy(pwd, s_saved_nets[i].password, sizeof(pwd));
+            found = true;
+            break;
+        }
+    }
+    unlock_state();
+    if (!found) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    ESP_LOGI(TAG, "Reconnecting to saved Wi-Fi '%s' without re-entering password", ssid);
+    return wifi_manager_connect(ssid, pwd);
+}
+
 esp_err_t wifi_manager_forget(void)
 {
     if (!s_initialized) {
@@ -709,6 +946,7 @@ esp_err_t wifi_manager_forget(void)
     wifi_config_t empty_cfg;
     memset(&empty_cfg, 0, sizeof(empty_cfg));
     esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &empty_cfg);
+    nvs_clear_saved_nets();
     ESP_LOGI(TAG, "Saved Wi-Fi credentials cleared");
     return err;
 }
@@ -720,6 +958,48 @@ void wifi_manager_tick(void)
     }
 
     int64_t now_us = esp_timer_get_time();
+
+    /* Background auto-reconnect every 10s when disconnected after router outage */
+    if ((now_us - s_last_reconnect_us) >= WIFI_RECONNECT_INTERVAL_US) {
+        char target_ssid[33] = "";
+        char target_pwd[65] = "";
+        bool should_reconn = false;
+
+        lock_state();
+        if (s_wifi_info.state == APP_WIFI_DISCONNECTED &&
+            s_saved_count > 0 &&
+            s_saved_nets[0].ssid[0] != '\0' &&
+            !s_scanning && !s_pending_scan && !s_pending_connect &&
+            strcmp(s_auth_failed_ssid, s_saved_nets[0].ssid) != 0) {
+            strlcpy(target_ssid, s_saved_nets[0].ssid, sizeof(target_ssid));
+            strlcpy(target_pwd, s_saved_nets[0].password, sizeof(target_pwd));
+            strlcpy(s_wifi_info.ssid, target_ssid, sizeof(s_wifi_info.ssid));
+            strlcpy(s_last_attempt_ssid, target_ssid, sizeof(s_last_attempt_ssid));
+            strlcpy(s_last_attempt_pwd, target_pwd, sizeof(s_last_attempt_pwd));
+            s_wifi_info.state = APP_WIFI_CONNECTING;
+            s_wifi_info.connected = false;
+            s_wifi_info.has_saved = true;
+            s_wifi_info.error_msg[0] = '\0';
+            s_retry_count = 0;
+            s_max_retries = 1;
+            s_user_connect = false;
+            s_last_reconnect_us = now_us;
+            publish_wifi_info_locked();
+            should_reconn = true;
+        }
+        unlock_state();
+
+        if (should_reconn) {
+            wifi_config_t cfg;
+            fill_wifi_config(&cfg, target_ssid, target_pwd);
+            ESP_LOGI(TAG, "Auto-reconnecting to saved router '%s'...", target_ssid);
+            if (esp_wifi_set_config(WIFI_IF_STA, &cfg) == ESP_OK) {
+                (void)esp_wifi_connect();
+            }
+            return;
+        }
+    }
+
     if ((now_us - s_last_rssi_poll_us) < WIFI_RSSI_POLL_US) {
         return;
     }

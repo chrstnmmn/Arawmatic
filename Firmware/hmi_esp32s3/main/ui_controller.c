@@ -1221,6 +1221,12 @@ static void refresh_wifi_status_ui(const app_state_t *st)
         snprintf(buf, sizeof(buf), "Network: %s", st->wifi_ssid);
         net_txt = buf;
         sync_txt = (st->wifi_error[0] != '\0') ? st->wifi_error : "Unable to connect to router";
+    } else if (st->wifi_state == APP_WIFI_DISCONNECTED && st->wifi_has_saved && st->wifi_ssid[0] != '\0') {
+        dot_col = theme_colors[active_theme_index][26];
+        state_txt = "Reconnecting...";
+        snprintf(buf, sizeof(buf), "Network: %s (Saved)", st->wifi_ssid);
+        net_txt = buf;
+        sync_txt = "Waiting for router - auto-reconnecting...";
     }
 
     if (objects.dot_12_conn != NULL) {
@@ -1367,8 +1373,13 @@ static void refresh_wifi_scan_ui(const app_state_t *st)
             }
             if (r->lbl_sub != NULL) {
                 lv_obj_set_pos(r->lbl_sub, 16, 36);
-                snprintf(buf, sizeof(buf), "2.4 GHz \xe2\x80\xa2 %s",
-                         wifi_manager_sec_display(ap->sec_type));
+                if (wifi_manager_is_saved_ssid(ap->ssid)) {
+                    snprintf(buf, sizeof(buf), "2.4 GHz \xe2\x80\xa2 %s \xe2\x80\xa2 Saved",
+                             wifi_manager_sec_display(ap->sec_type));
+                } else {
+                    snprintf(buf, sizeof(buf), "2.4 GHz \xe2\x80\xa2 %s",
+                             wifi_manager_sec_display(ap->sec_type));
+                }
                 set_label_if_changed(r->lbl_sub, buf);
             }
             if (r->img_lock != NULL) {
@@ -1435,6 +1446,12 @@ static void on_wifi_net_click(lv_event_t *e)
 
     const wifi_ap_entry_t *ap = &s_displayed_aps[idx];
     if (ap->is_connected) {
+        return;
+    }
+
+    if (wifi_manager_is_saved_ssid(ap->ssid)) {
+        ESP_LOGI(TAG, "1-tap reconnect to saved network '%s'", ap->ssid);
+        (void)wifi_manager_connect_saved(ap->ssid);
         return;
     }
 
