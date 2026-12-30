@@ -4,6 +4,9 @@ import {
   AlertType,
   COMMAND_NAMES,
   CommandType,
+  DryerMode,
+  FaultBit,
+  HOTSPOT_LIMIT_C,
   PREFLIGHT_ALL_MASK,
   generateThermalGrid,
   type AlertTypeValue,
@@ -19,6 +22,7 @@ import {
   insertAlertByType,
   logErr,
   queueCommand,
+  recordAndFanOutAlert,
   stepStandaloneDemo,
   touchStandaloneDemoTimestamp,
   type TelemetryIngestBody,
@@ -37,7 +41,13 @@ interface DeviceSocketMeta {
   lastMsgAt?: number;
 }
 
+interface ClientSocketMeta {
+  visible?: boolean;
+  updatedAt?: number;
+}
+
 const STANDALONE_DEMO_KEY = "standaloneDemo";
+const ALERT_DEDUP_MS = 20_000;
 
 export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
   private cachedState: DeviceStatePayload | null = null;
@@ -47,11 +57,41 @@ export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
   private lastD1Mode = -1;
   private lastD1Preflight = -1;
   private lastD1Demo = -1;
+  private lastAlertAtMs = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: WorkerRuntimeEnv) {
     super(ctx, env);
     // Keep idle WebSockets alive with 0 GB-s duration billing during hibernation
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
+  private hasForegroundClientSync(): boolean {
+    for (const ws of this.ctx.getWebSockets("client")) {
+      const meta = (ws.deserializeAttachment() as ClientSocketMeta | null) ?? null;
+      if (meta?.visible === true) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async hasForegroundClient(): Promise<boolean> {
+    return this.hasForegroundClientSync();
+  }
+
+  private async emitUnitAlert(
+    alertKey: string,
+    fn: (skipPush: boolean) => Promise<void>
+  ): Promise<void> {
+    const nowMs = Date.now();
+    const prevMs = this.lastAlertAtMs.get(alertKey) ?? 0;
+    if (nowMs - prevMs < ALERT_DEDUP_MS) {
+      return;
+    }
+    this.lastAlertAtMs.set(alertKey, nowMs);
+    const skipPush = this.hasForegroundClientSync();
+    await fn(skipPush);
+    await this.invalidateAndBroadcast();
   }
 
   private getOfflineTimeoutSec(): number {
@@ -221,9 +261,30 @@ export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
 
       // Real HMI is powered off / disconnected: push offline state immediately to all open apps
       if (this.cachedState !== null) {
+        const wasOffline = this.cachedState.offline;
         const offlineState = this.withLiveClock(this.cachedState);
         this.cachedState = offlineState;
         await this.broadcastState(offlineState);
+        if (!wasOffline && offlineState.offline && !standalone) {
+          const ts = Math.floor(Date.now() / 1000);
+          await this.emitUnitAlert("offline", async (skipPush) => {
+            await recordAndFanOutAlert(
+              this.env,
+              {
+                alertType: AlertType.FAULT,
+                severity: "danger",
+                titleEn: "Dryer Offline — Power Lost",
+                bodyEn: "No signal from Arawmatic #01. Check power or farm Wi-Fi.",
+                titleTl: "Offline ang Dryer",
+                bodyTl: "Walang signal mula sa Arawmatic #01. I-check ang kuryente o Wi-Fi.",
+                valueC: null,
+                url: "/#live",
+                tag: `arawmatic-offline-${ts}`,
+              },
+              { skipPush }
+            );
+          });
+        }
       } else {
         await this.invalidateAndBroadcast();
       }
@@ -245,6 +306,7 @@ export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
       await this.ensureStandaloneDemoFlag(false);
       await this.scheduleWatchdogIfNeeded(true);
     } else {
+      server.serializeAttachment({ visible: true, updatedAt: Date.now() } satisfies ClientSocketMeta);
       try {
         const hasDevice = this.ctx.getWebSockets("device").length > 0;
         const state = await this.getLiveState();
@@ -378,6 +440,35 @@ export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
           // Zero-wait broadcast directly to open phone WebSockets before any D1/storage I/O
           await this.broadcastState(nextState);
 
+          if (base.mode !== mode) {
+            if (
+              mode === DryerMode.CLOUD_REST &&
+              (thermalMaxC >= HOTSPOT_LIMIT_C || (nextState.faultFlags & FaultBit.OVERTEMP) !== 0)
+            ) {
+              this.ctx.waitUntil(
+                this.emitUnitAlert(`type_${AlertType.HOTSPOT}`, async (skipPush) => {
+                  await insertAlertByType(this.env, AlertType.HOTSPOT, thermalMaxC, undefined, {
+                    skipPush,
+                  });
+                }).catch((err) => logErr("hotspot_transition_alert_error", err))
+              );
+            } else if (mode === DryerMode.FAULT) {
+              this.ctx.waitUntil(
+                this.emitUnitAlert(`type_${AlertType.FAULT}`, async (skipPush) => {
+                  await insertAlertByType(this.env, AlertType.FAULT, null, undefined, { skipPush });
+                }).catch((err) => logErr("fault_transition_alert_error", err))
+              );
+            } else if (mode === DryerMode.COMPLETE) {
+              this.ctx.waitUntil(
+                this.emitUnitAlert(`type_${AlertType.BATCH_COMPLETE}`, async (skipPush) => {
+                  await insertAlertByType(this.env, AlertType.BATCH_COMPLETE, null, undefined, {
+                    skipPush,
+                  });
+                }).catch((err) => logErr("complete_transition_alert_error", err))
+              );
+            }
+          }
+
           const isDemoInt = isDemo ? 1 : 0;
           const importantChange =
             mode !== this.lastD1Mode ||
@@ -432,9 +523,15 @@ export class DryerHub extends DurableObject<WorkerRuntimeEnv> {
             : AlertType.FAULT) as AlertTypeValue;
           const val = typeof msg.value_c === "number" ? msg.value_c : null;
           const detail = typeof msg.detail === "string" ? msg.detail : undefined;
-          await insertAlertByType(this.env, alertType, val, detail);
-          await this.invalidateAndBroadcast();
+          await this.emitUnitAlert(`type_${alertType}`, async (skipPush) => {
+            await insertAlertByType(this.env, alertType, val, detail, { skipPush });
+          });
         }
+      } else if (msg.type === "visibility") {
+        ws.serializeAttachment({
+          visible: Boolean(msg.visible),
+          updatedAt: Date.now(),
+        } satisfies ClientSocketMeta);
       } else if (msg.type === "command" && typeof msg.cmd_type === "number") {
         const cmdType = msg.cmd_type as CommandTypeValue;
         if (cmdType in COMMAND_NAMES && cmdType !== CommandType.DEMO_EVENT) {

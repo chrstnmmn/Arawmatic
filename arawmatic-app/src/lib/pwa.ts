@@ -111,7 +111,9 @@ export async function getLocalPushStatus(): Promise<LocalPushStatus> {
   }
 }
 
-export async function subscribeToWebPush(): Promise<SubscribePushResult> {
+export async function subscribeToWebPush(opts?: {
+  forceResubscribe?: boolean;
+}): Promise<SubscribePushResult> {
   if (isIosDevice() && !isStandalonePwa()) {
     return { ok: false, reason: "unsupported_ios_browser" };
   }
@@ -143,12 +145,21 @@ export async function subscribeToWebPush(): Promise<SubscribePushResult> {
     const expectedKey = urlBase64ToUint8Array(publicKey);
 
     let sub = await reg.pushManager.getSubscription();
-    if (
+    const keyMismatch =
       sub &&
       sub.options?.applicationServerKey &&
-      !arrayBuffersEqual(sub.options.applicationServerKey, expectedKey)
-    ) {
-      await sub.unsubscribe();
+      !arrayBuffersEqual(sub.options.applicationServerKey, expectedKey);
+
+    if (sub && (opts?.forceResubscribe || keyMismatch)) {
+      const oldEndpoint = sub.endpoint;
+      try {
+        await sub.unsubscribe();
+      } catch {
+        // ignore unsubscribe error
+      }
+      if (oldEndpoint) {
+        await deletePushSubscription(oldEndpoint).catch(() => {});
+      }
       sub = null;
     }
 
@@ -168,6 +179,23 @@ export async function subscribeToWebPush(): Promise<SubscribePushResult> {
     return { ok: true };
   } catch (err) {
     return { ok: false, reason: "error", detail: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export function syncAppBadge(unreadCount: number): void {
+  if (typeof navigator === "undefined") return;
+  const nav = navigator as Navigator & {
+    setAppBadge?: (contents?: number) => Promise<void>;
+    clearAppBadge?: () => Promise<void>;
+  };
+  try {
+    if (unreadCount > 0 && typeof nav.setAppBadge === "function") {
+      void nav.setAppBadge(unreadCount).catch(() => {});
+    } else if (unreadCount <= 0 && typeof nav.clearAppBadge === "function") {
+      void nav.clearAppBadge().catch(() => {});
+    }
+  } catch {
+    // ignore unsupported Badging API errors
   }
 }
 

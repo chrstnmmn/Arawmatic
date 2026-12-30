@@ -138,32 +138,40 @@ export async function fanOutAlert(
     valueC: number | null;
     url: string;
     tag: string;
-  }
+    badgeCount?: number;
+  },
+  options?: { skipPush?: boolean }
 ) {
   const settings = await getSettings(env.DB, env.UNIT_ID);
   const title = settings.language === "tl_en" ? alert.titleTl : alert.titleEn;
   const body = settings.language === "tl_en" ? alert.bodyTl : alert.bodyEn;
+  const skipPush = Boolean(options?.skipPush);
 
-  const pushResult = settings.pushEnabled
-    ? await sendWebPushBroadcast(
-        env.DB,
-        env.VAPID_PUBLIC_KEY,
-        env.VAPID_PRIVATE_KEY,
-        env.VAPID_SUBJECT,
-        {
-          title,
-          body,
-          tag: alert.tag,
-          url: alert.url,
-          severity: alert.severity,
-        }
-      )
-    : { attempted: 0, delivered: 0, removedExpired: 0, errors: ["push_disabled"] };
+  const pushResult = skipPush
+    ? { attempted: 0, delivered: 0, removedExpired: 0, errors: ["suppressed_foreground"] }
+    : settings.pushEnabled
+      ? await sendWebPushBroadcast(
+          env.DB,
+          env.VAPID_PUBLIC_KEY,
+          env.VAPID_PRIVATE_KEY,
+          env.VAPID_SUBJECT,
+          {
+            title,
+            body,
+            tag: alert.tag,
+            url: alert.url,
+            severity: alert.severity,
+            badgeCount: alert.badgeCount,
+          }
+        )
+      : { attempted: 0, delivered: 0, removedExpired: 0, errors: ["push_disabled"] };
 
   logJson("alert_fanout", {
     alertType: alert.alertType,
     pushDelivered: pushResult.delivered,
     pushAttempted: pushResult.attempted,
+    pushSuppressed: skipPush,
+    pushErrors: pushResult.errors,
   });
 
   return { pushResult };
@@ -181,7 +189,8 @@ export async function recordAndFanOutAlert(
     valueC: number | null;
     url?: string;
     tag?: string;
-  }
+  },
+  options?: { skipPush?: boolean }
 ) {
   const id = crypto.randomUUID();
   const now = Math.floor(Date.now() / 1000);
@@ -204,11 +213,22 @@ export async function recordAndFanOutAlert(
     )
     .run();
 
-  const delivery = await fanOutAlert(env, {
-    ...alert,
-    url: alert.url ?? (alert.alertType === AlertType.HOTSPOT ? "/#thermal" : "/#live"),
-    tag: alert.tag ?? `arawmatic-${alert.alertType}-${now}`,
-  });
+  const unreadRow = await env.DB.prepare(
+    "SELECT COUNT(*) as cnt FROM alerts_log WHERE unit_id = ? AND acknowledged = 0"
+  )
+    .bind(env.UNIT_ID)
+    .first<{ cnt: number }>();
+
+  const delivery = await fanOutAlert(
+    env,
+    {
+      ...alert,
+      url: alert.url ?? (alert.alertType === AlertType.HOTSPOT ? "/#thermal" : "/#live"),
+      tag: alert.tag ?? `arawmatic-${alert.alertType}-${now}`,
+      badgeCount: unreadRow?.cnt ?? 1,
+    },
+    options
+  );
 
   return { id, delivery };
 }
@@ -217,7 +237,8 @@ export async function insertAlertByType(
   env: WorkerRuntimeEnv,
   alertType: AlertTypeValue,
   valueC: number | null,
-  detail?: string
+  detail?: string,
+  options?: { skipPush?: boolean }
 ) {
   let alertContent: {
     alertType: AlertTypeValue;
@@ -262,7 +283,7 @@ export async function insertAlertByType(
     };
   }
 
-  return recordAndFanOutAlert(env, alertContent);
+  return recordAndFanOutAlert(env, alertContent, options);
 }
 
 export async function buildDeviceStatePayload(

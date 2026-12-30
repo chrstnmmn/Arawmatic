@@ -284,8 +284,10 @@ app.post("/alert", async (c) => {
 
   const alertType = (body.alert_type ?? AlertType.FAULT) as AlertTypeValue;
   const val = typeof body.value_c === "number" ? body.value_c : null;
-  const { id } = await insertAlertByType(c.env, alertType, val, body.detail);
-  c.executionCtx.waitUntil(getHubStub(c.env).invalidateAndBroadcast());
+  const stub = getHubStub(c.env);
+  const skipPush = await stub.hasForegroundClient();
+  const { id } = await insertAlertByType(c.env, alertType, val, body.detail, { skipPush });
+  c.executionCtx.waitUntil(stub.invalidateAndBroadcast());
   return c.json({ ok: true, id });
 });
 
@@ -464,17 +466,45 @@ app.post("/push/test", async (c) => {
   if (!(await requireClient(c))) {
     return c.json({ error: "unauthorized" }, 401);
   }
-  const { id, delivery } = await recordAndFanOutAlert(c.env, {
-    alertType: AlertType.BATCH_COMPLETE,
-    severity: "info",
-    titleEn: "Test Alert — Arawmatic #01",
-    bodyEn: "Your alerts are working. Hotspot, fault, and finish alerts will arrive here.",
-    titleTl: "Test Alert — Arawmatic #01",
-    bodyTl: "Gumagana ang iyong alert. Dito darating ang babala sa hotspot, sira, at tapos na batch.",
-    valueC: null,
-    url: "/#settings",
-    tag: `arawmatic-test-${Date.now()}`,
-  });
+  let delaySec = 0;
+  try {
+    const body = await c.req.json<{ delaySec?: number }>();
+    if (typeof body?.delaySec === "number" && Number.isFinite(body.delaySec)) {
+      delaySec = Math.max(0, Math.min(10, Math.round(body.delaySec)));
+    }
+  } catch {
+    // empty body is valid
+  }
+
+  const sendNow = () =>
+    recordAndFanOutAlert(
+      c.env,
+      {
+        alertType: AlertType.BATCH_COMPLETE,
+        severity: "info",
+        titleEn: "Test Alert — Arawmatic #01",
+        bodyEn: "Your alerts are working. Hotspot, fault, and finish alerts will arrive here.",
+        titleTl: "Test Alert — Arawmatic #01",
+        bodyTl: "Gumagana ang iyong alert. Dito darating ang babala sa hotspot, sira, at tapos na batch.",
+        valueC: null,
+        url: "/#settings",
+        tag: `arawmatic-test-${Date.now()}`,
+      },
+      { skipPush: false }
+    );
+
+  if (delaySec > 0) {
+    c.executionCtx.waitUntil(
+      (async () => {
+        await new Promise((resolve) => setTimeout(resolve, delaySec * 1000));
+        await sendNow();
+        await getHubStub(c.env).invalidateAndBroadcast();
+      })()
+    );
+    return c.json({ ok: true, scheduled: true, delaySec });
+  }
+
+  const { id, delivery } = await sendNow();
   c.executionCtx.waitUntil(getHubStub(c.env).invalidateAndBroadcast());
   return c.json({ ok: true, id, delivery });
 });
@@ -661,7 +691,13 @@ app.post("/demo/trigger", async (c) => {
 
   // When a live HMI is connected, let the HMI emit the transition alert once to avoid duplicates.
   if (s.alert && !deviceConnected) {
-    c.executionCtx.waitUntil(recordAndFanOutAlert(c.env, s.alert));
+    const alertPayload = s.alert;
+    c.executionCtx.waitUntil(
+      (async () => {
+        const skipPush = await stub.hasForegroundClient();
+        await recordAndFanOutAlert(c.env, alertPayload, { skipPush });
+      })()
+    );
   }
   await stub.setStandaloneDemo(!deviceConnected && scenario !== "offline" && scenario !== "exit");
   c.executionCtx.waitUntil(stub.invalidateAndBroadcast());

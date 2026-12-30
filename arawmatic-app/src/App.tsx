@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlertType,
   DryerMode,
+  type AlertLogItem,
   type AlertSettings,
   type AppLanguage,
   type CommandTypeValue,
@@ -9,6 +11,7 @@ import {
 } from "../shared/types";
 import { ActionButton } from "./components/ActionButton";
 import { AlertsDrawer } from "./components/AlertsDrawer";
+import { AlertIcon, CheckIcon } from "./components/BareIcons";
 import { BottomTabBar, type AppTab } from "./components/BottomTabBar";
 import { TopAppBar } from "./components/TopAppBar";
 import { t } from "./i18n/strings";
@@ -27,6 +30,7 @@ import {
 } from "./lib/api";
 import {
   registerServiceWorker,
+  syncAppBadge,
   syncExistingPushSubscription,
   type BeforeInstallPromptEvent,
 } from "./lib/pwa";
@@ -49,9 +53,12 @@ export function App() {
   const [paired, setPaired] = useState<boolean>(() => Boolean(getStoredSessionToken()));
   const [state, setState] = useState<DeviceStatePayload | null>(null);
   const [activeTab, setActiveTab] = useState<AppTab>(() => readTabFromHash());
+  const [outgoingTab, setOutgoingTab] = useState<AppTab | null>(null);
+  const [transitionSeq, setTransitionSeq] = useState(0);
   const [tabDirection, setTabDirection] = useState<TabDirection>("fade");
   const [language, setLanguage] = useState<AppLanguage>("en");
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [toastAlert, setToastAlert] = useState<AlertLogItem | null>(null);
   const [demoToken, setDemoToken] = useState<string | null>(() => getStoredDemoToken());
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [stateReceivedAtMs, setStateReceivedAtMs] = useState<number>(() => Date.now());
@@ -60,6 +67,11 @@ export function App() {
   const [connectSlow, setConnectSlow] = useState(false);
   const reconnectWsRef = useRef<(() => void) | null>(null);
   const sendWsCommandRef = useRef<((cmdType: CommandTypeValue) => boolean) | null>(null);
+  const sendWsVisibilityRef = useRef<((visible: boolean) => void) | null>(null);
+  const transitionTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const latestAlertIdRef = useRef<string | null>(null);
+  const initializedAlertsRef = useRef<boolean>(false);
   const activeTabRef = useRef<AppTab>(activeTab);
   activeTabRef.current = activeTab;
   const isPreflightRef = useRef<boolean>(false);
@@ -85,12 +97,22 @@ export function App() {
         }
         return;
       }
-      const prevIdx = TAB_ORDER.indexOf(activeTabRef.current);
+      const prevTab = activeTabRef.current;
+      const prevIdx = TAB_ORDER.indexOf(prevTab);
       const nextIdx = TAB_ORDER.indexOf(nextTab);
       const dir: TabDirection = nextIdx > prevIdx ? "forward" : "backward";
       activeTabRef.current = nextTab;
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+      setOutgoingTab(prevTab);
       setTabDirection(dir);
+      setTransitionSeq((n) => n + 1);
       setActiveTab(nextTab);
+      transitionTimerRef.current = window.setTimeout(() => {
+        setOutgoingTab(null);
+        transitionTimerRef.current = null;
+      }, 360);
       if (opts?.syncHash !== false && window.location.hash !== `#${nextTab}`) {
         window.location.hash = nextTab;
       }
@@ -100,6 +122,35 @@ export function App() {
     },
     []
   );
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!state) return;
+    syncAppBadge(state.unreadAlertCount);
+    const newest = state.alerts[0] ?? null;
+    if (!initializedAlertsRef.current) {
+      initializedAlertsRef.current = true;
+      latestAlertIdRef.current = newest?.id ?? null;
+      return;
+    }
+    if (newest && newest.id !== latestAlertIdRef.current) {
+      latestAlertIdRef.current = newest.id;
+      if (!newest.acknowledged && document.visibilityState === "visible") {
+        setToastAlert(newest);
+        if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = window.setTimeout(() => {
+          setToastAlert(null);
+          toastTimerRef.current = null;
+        }, 5500);
+      }
+    }
+  }, [state]);
 
   useEffect(() => {
     const tick = window.setInterval(() => {
@@ -118,11 +169,27 @@ export function App() {
       setInstallPrompt(e as BeforeInstallPromptEvent);
     };
     const handleHashChange = () => navigateToTab(readTabFromHash(), { syncHash: false });
+    const handleSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; url?: string } | null;
+      if (data?.type === "navigate" && typeof data.url === "string") {
+        const hashIdx = data.url.indexOf("#");
+        const raw = hashIdx >= 0 ? data.url.slice(hashIdx + 1) : "";
+        const target: AppTab =
+          raw === "thermal" || raw === "history" || raw === "settings" ? raw : "live";
+        navigateToTab(target, { syncHash: true });
+      }
+    };
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     window.addEventListener("hashchange", handleHashChange);
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", handleSwMessage);
+    }
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
       window.removeEventListener("hashchange", handleHashChange);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+      }
     };
   }, [navigateToTab]);
 
@@ -166,6 +233,7 @@ export function App() {
     if (!paired) {
       reconnectWsRef.current = null;
       sendWsCommandRef.current = null;
+      sendWsVisibilityRef.current = null;
       return;
     }
     refreshState();
@@ -228,6 +296,13 @@ export function App() {
         wsOpen = true;
         lastWsActivityMs = Date.now();
         backoffMs = 1000;
+        try {
+          socket.send(
+            JSON.stringify({ type: "visibility", visible: document.visibilityState === "visible" })
+          );
+        } catch {
+          // ignore
+        }
         if (pingTimer !== null) window.clearInterval(pingTimer);
         pingTimer = window.setInterval(() => {
           if (ws !== socket) return;
@@ -306,6 +381,15 @@ export function App() {
       }
       return false;
     };
+    sendWsVisibilityRef.current = (visible: boolean) => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.send(JSON.stringify({ type: "visibility", visible }));
+        } catch {
+          // ignore
+        }
+      }
+    };
     connectWs();
 
     // HTTP fallback poll runs whenever WS is closed OR quiet for >6s
@@ -319,24 +403,33 @@ export function App() {
     }, 3000);
 
     const onVisibility = () => {
-      if (document.visibilityState === "visible") {
+      const visible = document.visibilityState === "visible";
+      sendWsVisibilityRef.current?.(visible);
+      if (visible) {
         refreshState();
         if (!wsOpen || Date.now() - lastWsActivityMs > 10000) {
           forceReconnect();
         }
       }
     };
+    const onFocus = () => sendWsVisibilityRef.current?.(true);
+    const onBlur = () => sendWsVisibilityRef.current?.(false);
+    const onPageHide = () => sendWsVisibilityRef.current?.(false);
     const onOnline = () => {
       refreshState();
       forceReconnect();
     };
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("pagehide", onPageHide);
     window.addEventListener("online", onOnline);
 
     return () => {
       closed = true;
       reconnectWsRef.current = null;
       sendWsCommandRef.current = null;
+      sendWsVisibilityRef.current = null;
       clearTimers();
       if (ws) {
         const old = ws;
@@ -349,6 +442,9 @@ export function App() {
       }
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("online", onOnline);
     };
   }, [paired, refreshState]);
@@ -489,36 +585,14 @@ export function App() {
 
   const topbarTitle = liveState.offline ? s.statusHmiOff : liveState.unitName;
 
-  return (
-    <div className="app-shell">
-      <TopAppBar
-        unitName={topbarTitle}
-        statusText={statusText}
-        statusTone={statusTone}
-        unreadCount={liveState.unreadAlertCount}
-        alertsDisabled={isPreflight}
-        onOpenAlerts={() => setAlertsOpen(true)}
-      />
-
-      <div key={activeTab} className={`tab-stage tab-stage--${tabDirection}`}>
-        {activeTab === "live" && (
-          <LiveScreen
-            state={liveState}
-            language={language}
-            demoUnlocked={demoUnlocked}
-            onCommand={handleCommand}
-            onDemoScenario={handleDemoScenario}
-            onRetryConnection={handleRetryConnection}
-            onOpenThermal={() => handleSelectTab("thermal")}
-            onOpenHistory={() => handleSelectTab("history")}
-          />
-        )}
-
-        {activeTab === "thermal" && <ThermalScreen state={liveState} language={language} />}
-
-        {activeTab === "history" && <HistoryScreen language={language} />}
-
-        {activeTab === "settings" && (
+  const renderTabContent = (tab: AppTab) => {
+    switch (tab) {
+      case "thermal":
+        return <ThermalScreen state={liveState} language={language} />;
+      case "history":
+        return <HistoryScreen language={language} />;
+      case "settings":
+        return (
           <SettingsScreen
             state={liveState}
             language={language}
@@ -531,7 +605,100 @@ export function App() {
             onUnpair={handleUnpair}
             onInstallClick={handleInstallClick}
           />
+        );
+      case "live":
+      default:
+        return (
+          <LiveScreen
+            state={liveState}
+            language={language}
+            demoUnlocked={demoUnlocked}
+            onCommand={handleCommand}
+            onDemoScenario={handleDemoScenario}
+            onRetryConnection={handleRetryConnection}
+            onOpenThermal={() => handleSelectTab("thermal")}
+            onOpenHistory={() => handleSelectTab("history")}
+          />
+        );
+    }
+  };
+
+  return (
+    <div className="app-shell">
+      <TopAppBar
+        unitName={topbarTitle}
+        statusText={statusText}
+        statusTone={statusTone}
+        unreadCount={liveState.unreadAlertCount}
+        alertsDisabled={isPreflight}
+        onOpenAlerts={() => setAlertsOpen(true)}
+      />
+
+      {toastAlert && (
+        <div
+          className={`alert-toast alert-toast--${toastAlert.severity}`}
+          role="status"
+          aria-live="polite"
+        >
+          <button
+            type="button"
+            className="alert-toast-body"
+            onClick={() => {
+              const target = toastAlert;
+              setToastAlert(null);
+              if (target.alertType === AlertType.HOTSPOT) {
+                handleSelectTab("thermal");
+              } else {
+                setAlertsOpen(true);
+              }
+            }}
+          >
+            <span className="alert-toast-icon" aria-hidden="true">
+              {toastAlert.severity === "ok" ? (
+                <CheckIcon size={18} color="var(--sig-ok)" />
+              ) : (
+                <AlertIcon
+                  size={18}
+                  color={toastAlert.severity === "danger" ? "var(--sig-danger)" : "var(--sig-cool)"}
+                />
+              )}
+            </span>
+            <span className="alert-toast-text">
+              <span className="alert-toast-title">
+                {language === "tl_en" ? toastAlert.titleTl : toastAlert.titleEn}
+              </span>
+              <span className="alert-toast-sub">
+                {language === "tl_en" ? toastAlert.bodyTl : toastAlert.bodyEn}
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="alert-toast-close"
+            aria-label="Dismiss notification"
+            onClick={() => setToastAlert(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      <div className="page-viewport">
+        {outgoingTab && outgoingTab !== activeTab && (
+          <div
+            key={`out-${transitionSeq}`}
+            className={`page-layer page-layer--exit-${tabDirection}`}
+            aria-hidden="true"
+          >
+            {renderTabContent(outgoingTab)}
+          </div>
         )}
+        <div
+          key={`in-${activeTab}-${transitionSeq}`}
+          className={`page-layer page-layer--enter-${tabDirection}`}
+        >
+          {renderTabContent(activeTab)}
+        </div>
       </div>
 
       <BottomTabBar

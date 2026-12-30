@@ -74,8 +74,23 @@ export function SettingsScreen({
   const [busy, setBusy] = useState(false);
   const [showInstallTip, setShowInstallTip] = useState(false);
   const [localPushStatus, setLocalPushStatus] = useState<LocalPushStatus>("checking");
+  const [testCountdown, setTestCountdown] = useState<number | null>(null);
 
   const isIosBrowser = isIosDevice() && !isStandalonePwa();
+
+  useEffect(() => {
+    if (testCountdown === null) return;
+    if (testCountdown <= 0) {
+      setFeedback("Test alert sent! Check your Notification Center or lock screen.");
+      setTestCountdown(null);
+      void onRefreshState();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setTestCountdown((prev) => (prev === null ? null : prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [testCountdown, onRefreshState]);
 
   useEffect(() => {
     let active = true;
@@ -105,7 +120,8 @@ export function SettingsScreen({
     setFeedback(null);
     if (next === "on") {
       // Call subscribeToWebPush() first so iOS Notification.requestPermission() stays inside the user tap
-      const subRes = await subscribeToWebPush();
+      // Force resubscribe so turning OFF -> ON issues a fresh APNs endpoint if Apple paused the old one
+      const subRes = await subscribeToWebPush({ forceResubscribe: true });
       if (subRes.ok) {
         setLocalPushStatus("subscribed");
         await onUpdateSettings({ pushEnabled: true });
@@ -166,17 +182,22 @@ export function SettingsScreen({
 
     setBusy(true);
     try {
-      const res = await sendTestAlert();
-      await onRefreshState();
-      const { delivered, attempted, errors } = res.delivery.pushResult;
-      let msg = `Test alert sent (Push: ${delivered}/${attempted}).`;
-      if (delivered > 0) {
-        msg += ` ${s.settingsPushSentLockHint}`;
+      const res = await sendTestAlert(5);
+      if (res.scheduled) {
+        setTestCountdown(res.delaySec ?? 5);
+        setFeedback(s.settingsPushTestSentNow);
+      } else if (res.delivery) {
+        await onRefreshState();
+        const { delivered, attempted, errors } = res.delivery.pushResult;
+        let msg = `Test alert sent (Push: ${delivered}/${attempted}).`;
+        if (delivered > 0) {
+          msg += ` ${s.settingsPushSentLockHint}`;
+        }
+        if (errors.length > 0) {
+          msg += ` (${errors.join(", ")})`;
+        }
+        setFeedback(msg);
       }
-      if (errors.length > 0) {
-        msg += ` (${errors.join(", ")})`;
-      }
-      setFeedback(msg);
     } finally {
       setBusy(false);
     }
@@ -230,7 +251,9 @@ export function SettingsScreen({
       {feedback && (
         <div className="banner banner--info" role="status">
           <span className="banner-sub" style={{ color: "var(--tx-primary)" }}>
-            {feedback}
+            {testCountdown !== null
+              ? `${s.settingsPushTestSentNow} (${testCountdown}s)`
+              : feedback}
           </span>
         </div>
       )}

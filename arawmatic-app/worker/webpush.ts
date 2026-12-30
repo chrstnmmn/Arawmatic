@@ -46,6 +46,7 @@ export interface PushNotificationPayload {
   tag: string;
   url: string;
   severity?: "danger" | "warn" | "ok" | "info";
+  badgeCount?: number;
 }
 
 function concatBytes(...chunks: Uint8Array[]): Uint8Array<ArrayBuffer> {

@@ -183,14 +183,19 @@ export async function deletePushSubscription(endpoint: string) {
   });
 }
 
-export async function sendTestAlert() {
+export async function sendTestAlert(delaySec = 0) {
   return apiFetch<{
     ok: boolean;
-    id: string;
-    delivery: {
+    scheduled?: boolean;
+    delaySec?: number;
+    id?: string;
+    delivery?: {
       pushResult: { attempted: number; delivered: number; errors: string[] };
     };
-  }>("/push/test", { method: "POST" });
+  }>("/push/test", {
+    method: "POST",
+    body: JSON.stringify({ delaySec }),
+  });
 }
 
 export async function verifyDemoPin(pin: string) {

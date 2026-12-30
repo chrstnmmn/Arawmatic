@@ -187,24 +187,64 @@ button {
   padding-bottom: calc(env(safe-area-inset-bottom) + 28px);
 }
 
-/* Tab & mode stage transitions */
-.tab-stage {
+/* Dual-layer GPU-composited page motion transitions */
+.page-viewport {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+
+.page-layer {
   flex: 1;
   display: flex;
   flex-direction: column;
   will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
-.tab-stage--forward {
-  animation: tab-enter-forward var(--t-tab) var(--ease-smooth) both;
+.page-layer--exit-forward,
+.page-layer--exit-backward,
+.page-layer--exit-fade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 1;
 }
 
-.tab-stage--backward {
-  animation: tab-enter-backward var(--t-tab) var(--ease-smooth) both;
+.page-layer--enter-forward,
+.page-layer--enter-backward,
+.page-layer--enter-fade {
+  position: relative;
+  z-index: 2;
 }
 
-.tab-stage--fade {
-  animation: tab-enter-fade var(--t-fade) var(--ease-smooth) both;
+.page-layer--enter-forward {
+  animation: page-enter-forward var(--t-tab) var(--ease-page) both;
+}
+
+.page-layer--exit-forward {
+  animation: page-exit-forward var(--t-tab) var(--ease-page) both;
+}
+
+.page-layer--enter-backward {
+  animation: page-enter-backward var(--t-tab) var(--ease-page) both;
+}
+
+.page-layer--exit-backward {
+  animation: page-exit-backward var(--t-tab) var(--ease-page) both;
+}
+
+.page-layer--enter-fade {
+  animation: page-enter-fade var(--t-fade) var(--ease-page) both;
+}
+
+.page-layer--exit-fade {
+  animation: page-exit-fade var(--t-fade) var(--ease-page) both;
 }
 
 .mode-stage,
@@ -212,7 +252,99 @@ button {
   display: flex;
   flex-direction: column;
   gap: inherit;
-  animation: stage-rise 220ms var(--ease-smooth) both;
+  animation: stage-rise 300ms var(--ease-page) both;
+}
+
+/* Floating foreground in-app notification toast */
+.alert-toast {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 456px;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 12px;
+  border-radius: var(--r-card);
+  background-color: var(--bg-card);
+  border-left: 3px solid var(--sig-cool);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+  animation: toast-drop-in 260ms var(--ease-page) both;
+}
+
+.alert-toast--danger {
+  border-left-color: var(--sig-danger);
+}
+
+.alert-toast--ok {
+  border-left-color: var(--sig-ok);
+}
+
+.alert-toast--info,
+.alert-toast--warn {
+  border-left-color: var(--sig-cool);
+}
+
+.alert-toast-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.alert-toast-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.alert-toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.alert-toast-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tx-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.alert-toast-sub {
+  font-size: 11.5px;
+  color: var(--tx-secondary);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.alert-toast-close {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--tx-muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.alert-toast-close:active {
+  background-color: var(--btn-secondary);
+  color: var(--tx-primary);
 }
 
 /* Bottom 4-Tab Bar — bare icons, smooth sliding active top rule, NO boxy background pill */
@@ -1489,47 +1621,91 @@ button {
   animation: breathe-icon-nav 3.6s var(--ease-in-out) infinite;
 }
 
-@keyframes tab-enter-forward {
+@keyframes page-enter-forward {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translate3d(30%, 0, 0) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
-@keyframes tab-enter-backward {
+@keyframes page-exit-forward {
   from {
-    opacity: 0;
-    transform: translateX(-16px);
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
   }
   to {
-    opacity: 1;
-    transform: translateX(0);
+    opacity: 0;
+    transform: translate3d(-24%, 0, 0) scale(0.965);
   }
 }
 
-@keyframes tab-enter-fade {
+@keyframes page-enter-backward {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translate3d(-30%, 0, 0) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes page-exit-backward {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(24%, 0, 0) scale(0.965);
+  }
+}
+
+@keyframes page-enter-fade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes page-exit-fade {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes toast-drop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-50%, -14px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
   }
 }
 
 @keyframes stage-rise {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translate3d(0, 14px, 0) scale(0.988);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -1685,10 +1861,14 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tab-stage,
-  .tab-stage--forward,
-  .tab-stage--backward,
-  .tab-stage--fade,
+  .page-layer,
+  .page-layer--enter-forward,
+  .page-layer--exit-forward,
+  .page-layer--enter-backward,
+  .page-layer--exit-backward,
+  .page-layer--enter-fade,
+  .page-layer--exit-fade,
+  .alert-toast,
   .mode-stage,
   .chart-stage,
   .modal-backdrop,
