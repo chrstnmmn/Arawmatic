@@ -1,6 +1,6 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[arawmatic_ui.eez-project]:/userPages/11",
+    "selectedUserPageObject": "[arawmatic_ui.eez-project]:/userPages/0",
     "subnavigationSelectedItems": {},
     "projectExplorerSelectedGroup": "PAGES",
     "propertiesDialogOpened": false
@@ -218,10 +218,10 @@
                 {
                   "type": "tab",
                   "id": "#e9d0474a-67b1-4fc1-b0e0-f2b824db1cb5",
-                  "name": "p2_11_settings",
+                  "name": "p2_01_home",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[arawmatic_ui.eez-project]:/userPages/11",
+                    "objectPath": "[arawmatic_ui.eez-project]:/userPages/0",
                     "permanent": false
                   },
                   "icon": "svg:page"
@@ -1264,7 +1264,7 @@
           "x": -479.9140625,
           "y": -281.19964599609375
         },
-        "scale": 0.9373321533203125
+        "scale": 0.6175587773323059
       },
       "timeline": {
         "isEditorActive": false,
