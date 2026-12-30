@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { AlertLogItem, AppLanguage } from "../../shared/types";
 import { ActionButton } from "./ActionButton";
 import { AlertIcon, CheckIcon } from "./BareIcons";
@@ -8,9 +9,11 @@ interface AlertsDrawerProps {
   language: AppLanguage;
   title: string;
   markReadLabel: string;
+  clearAllLabel: string;
   emptyLabel: string;
   closeLabel: string;
-  onMarkRead: () => void;
+  onMarkRead: () => Promise<void> | void;
+  onClearAll: () => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -28,12 +31,27 @@ export function AlertsDrawer({
   language,
   title,
   markReadLabel,
+  clearAllLabel,
   emptyLabel,
   closeLabel,
   onMarkRead,
+  onClearAll,
   onClose,
 }: AlertsDrawerProps) {
+  const [busy, setBusy] = useState(false);
+
   if (!open) return null;
+
+  const hasUnread = alerts.some((a) => !a.acknowledged);
+
+  const runAction = async (fn: () => Promise<void> | void) => {
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div
@@ -76,13 +94,25 @@ export function AlertsDrawer({
                     <div
                       style={{
                         display: "flex",
-                        alignItems: "baseline",
+                        alignItems: "center",
                         gap: 6,
                         minWidth: 0,
                         flex: 1,
                         flexWrap: "wrap",
                       }}
                     >
+                      {!a.acknowledged && (
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: "50%",
+                            backgroundColor: iconColor,
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
                       <span
                         style={{
                           fontSize: 13,
@@ -109,14 +139,33 @@ export function AlertsDrawer({
           </div>
         )}
 
-        {alerts.some((a) => !a.acknowledged) && (
-          <ActionButton
-            variant="secondary"
-            compact
-            title={markReadLabel}
-            onClick={onMarkRead}
-          />
-        )}
+        {alerts.length > 0 &&
+          (hasUnread ? (
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <ActionButton
+                variant="secondary"
+                compact
+                title={markReadLabel}
+                disabled={busy}
+                onClick={() => void runAction(onMarkRead)}
+              />
+              <ActionButton
+                variant="danger"
+                compact
+                title={clearAllLabel}
+                disabled={busy}
+                onClick={() => void runAction(onClearAll)}
+              />
+            </div>
+          ) : (
+            <ActionButton
+              variant="danger"
+              compact
+              title={clearAllLabel}
+              disabled={busy}
+              onClick={() => void runAction(onClearAll)}
+            />
+          ))}
       </div>
     </div>
   );

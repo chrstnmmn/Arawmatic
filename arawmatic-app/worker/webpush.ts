@@ -2,6 +2,37 @@
 import { fromBase64Url, toBase64Url } from "./security";
 
 const encoder = new TextEncoder();
+const DEFAULT_VAPID_SUBJECT = "https://arawmatic-app.digitalmavira.workers.dev";
+
+function normalizeVapidSubject(raw: string | undefined): string {
+  const candidate = (raw ?? "").trim();
+  if (!candidate) return DEFAULT_VAPID_SUBJECT;
+  if (candidate.startsWith("mailto:")) {
+    const addr = candidate.slice("mailto:".length).trim();
+    const at = addr.indexOf("@");
+    if (at <= 0 || at === addr.length - 1) return DEFAULT_VAPID_SUBJECT;
+    const domain = addr.slice(at + 1).toLowerCase();
+    if (!domain.includes(".") || domain === "localhost" || domain.endsWith(".local")) {
+      return DEFAULT_VAPID_SUBJECT;
+    }
+    return `mailto:${addr}`;
+  }
+  try {
+    const parsed = new URL(candidate);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      parsed.protocol !== "https:" ||
+      !host.includes(".") ||
+      host === "localhost" ||
+      host.endsWith(".local")
+    ) {
+      return DEFAULT_VAPID_SUBJECT;
+    }
+    return parsed.origin;
+  } catch {
+    return DEFAULT_VAPID_SUBJECT;
+  }
+}
 
 export interface PushSubscriptionRow {
   endpoint: string;
@@ -175,7 +206,9 @@ export async function sendWebPushBroadcast(
     errors: [],
   };
 
-  if (!vapidPublicKey || !vapidPrivateKey) {
+  const pubKey = vapidPublicKey?.trim();
+  const privKey = vapidPrivateKey?.trim();
+  if (!pubKey || !privKey) {
     result.errors.push("vapid_keys_not_configured");
     return result;
   }
@@ -188,7 +221,7 @@ export async function sendWebPushBroadcast(
   if (subs.length === 0) return result;
 
   const bodyJson = JSON.stringify(payload);
-  const subject = vapidSubject || "mailto:alerts@arawmatic.local";
+  const subject = normalizeVapidSubject(vapidSubject);
 
   await Promise.all(
     subs.map(async (sub) => {
@@ -196,7 +229,7 @@ export async function sendWebPushBroadcast(
       try {
         const [encrypted, authorization] = await Promise.all([
           encryptPayloadAes128Gcm(bodyJson, sub.p256dh, sub.auth),
-          buildVapidAuthHeader(sub.endpoint, vapidPublicKey, vapidPrivateKey, subject),
+          buildVapidAuthHeader(sub.endpoint, pubKey, privKey, subject),
         ]);
 
         const resp = await fetch(sub.endpoint, {
@@ -206,7 +239,7 @@ export async function sendWebPushBroadcast(
             "Content-Encoding": "aes128gcm",
             "Content-Type": "application/octet-stream",
             TTL: "86400",
-            Urgency: payload.severity === "danger" ? "high" : "normal",
+            Urgency: "high",
           },
           body: encrypted,
         });
@@ -220,7 +253,22 @@ export async function sendWebPushBroadcast(
             .bind(sub.endpoint)
             .run();
         } else {
-          result.errors.push(`push_status_${resp.status}`);
+          const errText = (await resp.text().catch(() => "")).trim().slice(0, 160);
+          result.errors.push(`push_status_${resp.status}${errText ? `:${errText}` : ""}`);
+          let endpointHost = "unknown";
+          try {
+            endpointHost = new URL(sub.endpoint).host;
+          } catch {
+            // ignore invalid URL
+          }
+          console.error(
+            JSON.stringify({
+              event: "webpush_error",
+              status: resp.status,
+              endpointHost,
+              detail: errText,
+            })
+          );
         }
       } catch (err) {
         result.errors.push(err instanceof Error ? err.message : String(err));

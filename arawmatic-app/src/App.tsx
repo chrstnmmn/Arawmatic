@@ -15,6 +15,7 @@ import { t } from "./i18n/strings";
 import {
   ApiError,
   acknowledgeAlerts,
+  clearAllAlerts,
   fetchDeviceState,
   getStoredDemoToken,
   getStoredSessionToken,
@@ -24,7 +25,11 @@ import {
   triggerDemoScenario,
   updateSettings,
 } from "./lib/api";
-import { registerServiceWorker, type BeforeInstallPromptEvent } from "./lib/pwa";
+import {
+  registerServiceWorker,
+  syncExistingPushSubscription,
+  type BeforeInstallPromptEvent,
+} from "./lib/pwa";
 import { HistoryScreen } from "./screens/HistoryScreen";
 import { LiveScreen } from "./screens/LiveScreen";
 import { OnboardingScreen } from "./screens/OnboardingScreen";
@@ -164,6 +169,7 @@ export function App() {
       return;
     }
     refreshState();
+    void syncExistingPushSubscription();
 
     let closed = false;
     let ws: WebSocket | null = null;
@@ -520,6 +526,7 @@ export function App() {
             demoUnlocked={demoUnlocked}
             installPrompt={installPrompt}
             onUpdateSettings={handleUpdateSettings}
+            onRefreshState={refreshState}
             onDemoUnlocked={(tok) => setDemoToken(tok)}
             onDemoScenario={handleDemoScenario}
             onUnpair={handleUnpair}
@@ -546,10 +553,15 @@ export function App() {
         language={language}
         title={s.alertsTitle}
         markReadLabel={s.alertsMarkRead}
+        clearAllLabel={s.alertsClearAll}
         emptyLabel={s.alertsEmpty}
         closeLabel={s.alertsClose}
         onMarkRead={async () => {
           await acknowledgeAlerts();
+          await refreshState();
+        }}
+        onClearAll={async () => {
+          await clearAllAlerts();
           await refreshState();
         }}
         onClose={() => setAlertsOpen(false)}

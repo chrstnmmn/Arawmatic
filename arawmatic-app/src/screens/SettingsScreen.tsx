@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DryerMode,
   type AlertSettings,
@@ -17,11 +17,15 @@ import {
   verifyDemoPin,
 } from "../lib/api";
 import {
+  getLocalPushStatus,
   isIosDevice,
   isStandalonePwa,
   subscribeToWebPush,
+  syncExistingPushSubscription,
   unsubscribeFromWebPush,
   type BeforeInstallPromptEvent,
+  type LocalPushStatus,
+  type SubscribePushResult,
 } from "../lib/pwa";
 
 interface SettingsScreenProps {
@@ -30,6 +34,7 @@ interface SettingsScreenProps {
   demoUnlocked: boolean;
   installPrompt: BeforeInstallPromptEvent | null;
   onUpdateSettings: (patch: Partial<AlertSettings>) => Promise<void>;
+  onRefreshState: () => Promise<void>;
   onDemoUnlocked: (demoToken: string) => void;
   onDemoScenario: (scenario: DemoScenario) => Promise<void>;
   onUnpair: () => void;
@@ -55,6 +60,7 @@ export function SettingsScreen({
   demoUnlocked,
   installPrompt,
   onUpdateSettings,
+  onRefreshState,
   onDemoUnlocked,
   onDemoScenario,
   onUnpair,
@@ -68,41 +74,143 @@ export function SettingsScreen({
   const [pinError, setPinError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showInstallTip, setShowInstallTip] = useState(false);
+  const [localPushStatus, setLocalPushStatus] = useState<LocalPushStatus>("checking");
 
   const isIosBrowser = isIosDevice() && !isStandalonePwa();
+
+  useEffect(() => {
+    let active = true;
+    getLocalPushStatus().then((status) => {
+      if (!active) return;
+      setLocalPushStatus(status);
+      if (status === "subscribed") {
+        void syncExistingPushSubscription();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const describeSubscribeFailure = (res: Exclude<SubscribePushResult, { ok: true }>): string => {
+    if (res.reason === "unsupported_ios_browser") return s.settingsPushIosHint;
+    if (res.reason === "permission_denied") return s.settingsPushDeniedMsg;
+    if (res.reason === "vapid_not_configured") return s.settingsPushNotConfiguredMsg;
+    if (res.reason === "unsupported") return s.settingsPushStatusUnsupported;
+    return res.detail
+      ? `${s.settingsPushErrorPrefix}: ${res.detail}`
+      : `${s.settingsPushErrorPrefix}.`;
+  };
 
   const handlePushToggle = async (next: "on" | "off") => {
     setFeedback(null);
     if (next === "on") {
+      // Call subscribeToWebPush() first so iOS Notification.requestPermission() stays inside the user tap
       const subRes = await subscribeToWebPush();
-      await onUpdateSettings({ pushEnabled: true });
       if (subRes.ok) {
+        setLocalPushStatus("subscribed");
+        await onUpdateSettings({ pushEnabled: true });
         setFeedback(s.settingsPushEnabledMsg);
-      } else if (subRes.reason === "unsupported" && isIosBrowser) {
-        setFeedback(s.settingsPushIosHint);
+      } else {
+        if (subRes.reason === "unsupported_ios_browser") {
+          setLocalPushStatus("unsupported_ios_browser");
+        } else if (subRes.reason === "permission_denied") {
+          setLocalPushStatus(
+            typeof Notification !== "undefined" && Notification.permission === "denied"
+              ? "denied"
+              : "not_subscribed"
+          );
+        } else if (subRes.reason === "unsupported") {
+          setLocalPushStatus("unsupported");
+        }
+        setFeedback(describeSubscribeFailure(subRes));
       }
     } else {
       await unsubscribeFromWebPush();
+      setLocalPushStatus(await getLocalPushStatus());
       await onUpdateSettings({ pushEnabled: false });
     }
   };
 
   const handleTestAlert = async () => {
-    setBusy(true);
     setFeedback(null);
+    if (!state.settings.pushEnabled && !state.settings.emailEnabled) {
+      setFeedback(s.settingsPushTurnOnFirst);
+      return;
+    }
+
+    // Preserve iOS user gesture: subscribe/requestPermission before any other await
+    if (
+      state.settings.pushEnabled &&
+      (localPushStatus === "not_subscribed" ||
+        localPushStatus === "subscribed" ||
+        localPushStatus === "checking")
+    ) {
+      const subRes = await subscribeToWebPush();
+      if (subRes.ok) {
+        setLocalPushStatus("subscribed");
+      } else {
+        if (subRes.reason === "unsupported_ios_browser") {
+          setLocalPushStatus("unsupported_ios_browser");
+        } else if (subRes.reason === "permission_denied") {
+          setLocalPushStatus(
+            typeof Notification !== "undefined" && Notification.permission === "denied"
+              ? "denied"
+              : "not_subscribed"
+          );
+        } else if (subRes.reason === "unsupported") {
+          setLocalPushStatus("unsupported");
+        }
+        if (!state.settings.emailEnabled) {
+          setFeedback(describeSubscribeFailure(subRes));
+          return;
+        }
+      }
+    }
+
+    setBusy(true);
     try {
       const res = await sendTestAlert();
-      const parts = [
-        `Push: ${res.delivery.pushResult.delivered}/${res.delivery.pushResult.attempted}`,
-      ];
+      await onRefreshState();
+      const { delivered, attempted, errors } = res.delivery.pushResult;
+      const parts = [`Push: ${delivered}/${attempted}`];
       if (res.delivery.emailResult.sent) {
         parts.push(`Email: sent (${res.delivery.emailResult.provider})`);
       }
-      setFeedback(`Test alert logged (${parts.join(" • ")}).`);
+      let msg = `Test alert sent (${parts.join(" • ")}).`;
+      if (delivered > 0) {
+        msg += ` ${s.settingsPushSentLockHint}`;
+      }
+      if (errors.length > 0) {
+        msg += ` (${errors.join(", ")})`;
+      }
+      setFeedback(msg);
     } finally {
       setBusy(false);
     }
   };
+
+  const pushStatusText =
+    localPushStatus === "subscribed"
+      ? s.settingsPushStatusReady
+      : localPushStatus === "not_subscribed"
+        ? s.settingsPushStatusNotSub
+        : localPushStatus === "denied"
+          ? s.settingsPushStatusDenied
+          : localPushStatus === "unsupported_ios_browser"
+            ? s.settingsPushIosHint
+            : localPushStatus === "unsupported"
+              ? s.settingsPushStatusUnsupported
+              : null;
+
+  const pushStatusColor =
+    localPushStatus === "subscribed"
+      ? "var(--sig-ok)"
+      : localPushStatus === "denied"
+        ? "var(--sig-danger)"
+        : localPushStatus === "not_subscribed" || localPushStatus === "unsupported_ios_browser"
+          ? "var(--sig-amber)"
+          : "var(--tx-muted)";
 
   const handleSaveEmail = async () => {
     setBusy(true);
@@ -164,14 +272,32 @@ export function SettingsScreen({
           />
         </div>
 
-        {isIosBrowser && <p className="small-dim">{s.settingsPushIosHint}</p>}
+        {pushStatusText && (
+          <p className="small-dim" style={{ color: pushStatusColor }}>
+            {pushStatusText}
+          </p>
+        )}
+
+        {isIosBrowser && localPushStatus !== "unsupported_ios_browser" && (
+          <p className="small-dim">{s.settingsPushIosHint}</p>
+        )}
+
+        {state.settings.pushEnabled && localPushStatus === "not_subscribed" && (
+          <ActionButton
+            variant="amber"
+            compact
+            title={s.settingsPushEnableThisPhone}
+            disabled={busy}
+            onClick={() => void handlePushToggle("on")}
+          />
+        )}
 
         <ActionButton
           variant="secondary"
           compact
           title={s.settingsPushTest}
           disabled={busy}
-          onClick={handleTestAlert}
+          onClick={() => void handleTestAlert()}
         />
       </section>
 

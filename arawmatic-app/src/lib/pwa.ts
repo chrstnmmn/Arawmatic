@@ -26,6 +26,27 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
   }
 }
 
+export type LocalPushStatus =
+  | "checking"
+  | "subscribed"
+  | "not_subscribed"
+  | "denied"
+  | "unsupported_ios_browser"
+  | "unsupported";
+
+export type SubscribePushResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason:
+        | "unsupported_ios_browser"
+        | "unsupported"
+        | "permission_denied"
+        | "vapid_not_configured"
+        | "error";
+      detail?: string;
+    };
+
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -37,32 +58,131 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return outputArray;
 }
 
-export async function subscribeToWebPush(): Promise<{ ok: boolean; reason?: string }> {
+function arrayBufferToBase64Url(buf: ArrayBuffer | null): string | null {
+  if (!buf) return null;
+  const bytes = new Uint8Array(buf);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return window.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function arrayBuffersEqual(a: ArrayBuffer | null, b: Uint8Array): boolean {
+  if (!a || a.byteLength !== b.byteLength) return false;
+  const viewA = new Uint8Array(a);
+  for (let i = 0; i < viewA.length; i++) {
+    if (viewA[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function extractSubscriptionPayload(sub: PushSubscription): PushSubscriptionJSON | null {
+  const json = sub.toJSON();
+  const p256dh = json.keys?.p256dh ?? arrayBufferToBase64Url(sub.getKey("p256dh"));
+  const auth = json.keys?.auth ?? arrayBufferToBase64Url(sub.getKey("auth"));
+  if (!sub.endpoint || !p256dh || !auth) return null;
+  return {
+    endpoint: sub.endpoint,
+    keys: { p256dh, auth },
+  };
+}
+
+export async function getLocalPushStatus(): Promise<LocalPushStatus> {
+  if (isIosDevice() && !isStandalonePwa()) {
+    return "unsupported_ios_browser";
+  }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    return "unsupported";
+  }
+  if (Notification.permission === "denied") {
+    return "denied";
+  }
+  if (Notification.permission !== "granted") {
+    return "not_subscribed";
+  }
+  try {
+    const reg =
+      (await navigator.serviceWorker.getRegistration()) ?? (await registerServiceWorker());
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    return sub ? "subscribed" : "not_subscribed";
+  } catch {
+    return "not_subscribed";
+  }
+}
+
+export async function subscribeToWebPush(): Promise<SubscribePushResult> {
+  if (isIosDevice() && !isStandalonePwa()) {
+    return { ok: false, reason: "unsupported_ios_browser" };
+  }
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     return { ok: false, reason: "unsupported" };
   }
 
-  const perm = await Notification.requestPermission();
-  if (perm !== "granted") {
+  // Critical for iOS Safari: requestPermission() must run before any other await
+  if (Notification.permission === "denied") {
     return { ok: false, reason: "permission_denied" };
   }
-
-  const { publicKey, configured } = await fetchVapidPublicKey();
-  if (!configured || !publicKey) {
-    return { ok: false, reason: "vapid_not_configured" };
+  if (Notification.permission === "default") {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") {
+      return { ok: false, reason: "permission_denied" };
+    }
   }
 
-  const reg = await navigator.serviceWorker.ready;
-  let sub = await reg.pushManager.getSubscription();
-  if (!sub) {
-    sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
-    });
-  }
+  try {
+    const { publicKey, configured } = await fetchVapidPublicKey();
+    if (!configured || !publicKey) {
+      return { ok: false, reason: "vapid_not_configured" };
+    }
 
-  await savePushSubscription(sub.toJSON());
-  return { ok: true };
+    if (!(await navigator.serviceWorker.getRegistration())) {
+      await registerServiceWorker();
+    }
+    const reg = await navigator.serviceWorker.ready;
+    const expectedKey = urlBase64ToUint8Array(publicKey);
+
+    let sub = await reg.pushManager.getSubscription();
+    if (
+      sub &&
+      sub.options?.applicationServerKey &&
+      !arrayBuffersEqual(sub.options.applicationServerKey, expectedKey)
+    ) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: expectedKey,
+      });
+    }
+
+    const payload = extractSubscriptionPayload(sub);
+    if (!payload) {
+      return { ok: false, reason: "error", detail: "Missing subscription keys" };
+    }
+
+    await savePushSubscription(payload);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: "error", detail: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export async function syncExistingPushSubscription(): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (isIosDevice() && !isStandalonePwa()) return;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    return;
+  }
+  if (Notification.permission !== "granted") return;
+  try {
+    await subscribeToWebPush();
+  } catch {
+    // ignore background sync failures
+  }
 }
 
 export async function unsubscribeFromWebPush(): Promise<void> {

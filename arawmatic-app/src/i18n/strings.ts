@@ -228,7 +228,19 @@ export const STRINGS = {
     settingsPushTitle: "Push Alerts",
     settingsPushSub: "Instant alerts for hotspots, faults & finish.",
     settingsPushTest: "SEND TEST ALERT",
+    settingsPushEnableThisPhone: "ENABLE ON THIS PHONE",
     settingsPushEnabledMsg: "Push alerts enabled on this phone.",
+    settingsPushStatusReady: "This phone is ready for lockscreen alerts.",
+    settingsPushStatusNotSub: "Not enabled on this phone yet — tap below to allow notifications.",
+    settingsPushStatusDenied:
+      "Notifications are blocked. Allow Arawmatic in Settings → Notifications.",
+    settingsPushStatusUnsupported: "Web Push is not supported in this browser.",
+    settingsPushDeniedMsg:
+      "Notification permission is blocked. Enable it in your phone's Settings → Notifications → Arawmatic.",
+    settingsPushNotConfiguredMsg: "Server push keys (VAPID) are not configured yet.",
+    settingsPushErrorPrefix: "Could not enable push on this phone",
+    settingsPushTurnOnFirst: "Turn Push Alerts ON first to test phone notifications.",
+    settingsPushSentLockHint: "Check your Notification Center or lock screen.",
     settingsPushIosHint:
       "Tip: On iPhone, add Arawmatic to your Home Screen first so Web Push works.",
     settingsEmailTitle: "Backup Email",
@@ -271,6 +283,7 @@ export const STRINGS = {
     // Alerts drawer
     alertsTitle: "Recent Alerts",
     alertsMarkRead: "MARK ALL READ",
+    alertsClearAll: "CLEAR ALL",
     alertsEmpty: "No alerts yet.",
     alertsClose: "CLOSE",
   },
@@ -501,7 +514,20 @@ export const STRINGS = {
     settingsPushTitle: "Push Alerts",
     settingsPushSub: "Mabilisang alert para sa hotspot, sira, at tapos na batch.",
     settingsPushTest: "MAGPADALA NG TEST ALERT",
+    settingsPushEnableThisPhone: "I-ON SA PHONE NA ITO",
     settingsPushEnabledMsg: "Naka-on na ang push alerts sa phone na ito.",
+    settingsPushStatusReady: "Handa na ang phone na ito para sa lockscreen alerts.",
+    settingsPushStatusNotSub:
+      "Hindi pa naka-enable sa phone na ito — i-tap sa ibaba para payagan.",
+    settingsPushStatusDenied:
+      "Naka-block ang notifications. I-allow ang Arawmatic sa Settings → Notifications.",
+    settingsPushStatusUnsupported: "Hindi suportado ang Web Push sa browser na ito.",
+    settingsPushDeniedMsg:
+      "Naka-block ang notification permission. I-enable sa Settings → Notifications → Arawmatic.",
+    settingsPushNotConfiguredMsg: "Hindi pa naka-set ang VAPID push keys sa server.",
+    settingsPushErrorPrefix: "Hindi ma-enable ang push sa phone na ito",
+    settingsPushTurnOnFirst: "I-ON muna ang Push Alerts para mag-test sa phone na ito.",
+    settingsPushSentLockHint: "Tingnan ang Notification Center o lock screen.",
     settingsPushIosHint:
       "Tip: Sa iPhone, ilagay muna sa Home Screen ang Arawmatic para gumana ang Web Push.",
     settingsEmailTitle: "Backup Email",
@@ -544,6 +570,7 @@ export const STRINGS = {
     // Alerts drawer
     alertsTitle: "Mga Alert",
     alertsMarkRead: "NABASA NA LAHAT",
+    alertsClearAll: "BURAHIN LAHAT",
     alertsEmpty: "Wala pang alert.",
     alertsClose: "ISARA",
   },

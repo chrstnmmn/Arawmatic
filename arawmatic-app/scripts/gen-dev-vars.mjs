@@ -30,7 +30,7 @@ const content = [
   `DEMO_PIN=${demoPin}`,
   `VAPID_PUBLIC_KEY=${vapidPublicKey}`,
   `VAPID_PRIVATE_KEY=${vapidPrivateKey}`,
-  `VAPID_SUBJECT=mailto:alerts@arawmatic.local`,
+  `VAPID_SUBJECT=https://arawmatic-app.digitalmavira.workers.dev`,
   "",
   "# Optional backup email providers (uncomment and fill to enable):",
   "# RESEND_API_KEY=",

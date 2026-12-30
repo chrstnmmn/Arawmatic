@@ -301,6 +301,17 @@ app.post("/alerts/ack", async (c) => {
   return c.json({ ok: true });
 });
 
+app.delete("/alerts", async (c) => {
+  if (!(await requireClient(c))) {
+    return c.json({ error: "unauthorized" }, 401);
+  }
+  await c.env.DB.prepare("DELETE FROM alerts_log WHERE unit_id = ?")
+    .bind(c.env.UNIT_ID)
+    .run();
+  c.executionCtx.waitUntil(getHubStub(c.env).invalidateAndBroadcast());
+  return c.json({ ok: true });
+});
+
 app.get("/batches", async (c) => {
   if (!(await requireClient(c))) {
     return c.json({ error: "unauthorized" }, 401);
@@ -463,7 +474,7 @@ app.post("/push/test", async (c) => {
     bodyTl: "Gumagana ang iyong alert. Dito darating ang babala sa hotspot, sira, at tapos na batch.",
     valueC: null,
     url: "/#settings",
-    tag: "arawmatic-test",
+    tag: `arawmatic-test-${Date.now()}`,
   });
   c.executionCtx.waitUntil(getHubStub(c.env).invalidateAndBroadcast());
   return c.json({ ok: true, id, delivery });

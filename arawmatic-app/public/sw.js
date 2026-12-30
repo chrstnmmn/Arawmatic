@@ -1,5 +1,5 @@
 // Arawmatic Service Worker — offline app shell caching + Web Push alerts & deep links.
-const CACHE_NAME = "arawmatic-shell-v3";
+const CACHE_NAME = "arawmatic-shell-v4";
 const SHELL_ASSETS = [
   "/",
   "/manifest.webmanifest",
@@ -63,27 +63,45 @@ self.addEventListener("push", (event) => {
   let payload = {
     title: "Arawmatic #01",
     body: "New dryer update.",
-    tag: "arawmatic-alert",
+    tag: "",
     url: "/#live",
   };
   if (event.data) {
     try {
-      payload = { ...payload, ...event.data.json() };
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === "object") {
+        payload = { ...payload, ...parsed };
+      }
     } catch {
-      payload.body = event.data.text();
+      try {
+        const text = event.data.text();
+        if (text) payload.body = text;
+      } catch {
+        // ignore unreadable push payload
+      }
     }
   }
 
-  event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
-      tag: payload.tag || "arawmatic-alert",
-      renotify: true,
-      data: { url: payload.url || "/#live" },
-    })
-  );
+  const title =
+    typeof payload.title === "string" && payload.title.trim()
+      ? payload.title.trim()
+      : "Arawmatic #01";
+  const body =
+    typeof payload.body === "string" && payload.body.trim()
+      ? payload.body.trim()
+      : "New dryer update.";
+  const options = {
+    body,
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    data: { url: payload.url || "/#live" },
+  };
+  if (typeof payload.tag === "string" && payload.tag.trim()) {
+    options.tag = payload.tag.trim();
+    options.renotify = true;
+  }
+
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener("notificationclick", (event) => {

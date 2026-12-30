@@ -226,7 +226,7 @@ export async function recordAndFanOutAlert(
   const delivery = await fanOutAlert(env, {
     ...alert,
     url: alert.url ?? (alert.alertType === AlertType.HOTSPOT ? "/#thermal" : "/#live"),
-    tag: alert.tag ?? `arawmatic-${alert.alertType}`,
+    tag: alert.tag ?? `arawmatic-${alert.alertType}-${now}`,
   });
 
   return { id, delivery };

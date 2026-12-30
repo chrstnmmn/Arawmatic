@@ -126,6 +126,10 @@ export async function acknowledgeAlerts() {
   return apiFetch<{ ok: boolean }>("/alerts/ack", { method: "POST" });
 }
 
+export async function clearAllAlerts() {
+  return apiFetch<{ ok: boolean }>("/alerts", { method: "DELETE" });
+}
+
 export async function fetchBatches() {
   return apiFetch<{ batches: BatchSummary[] }>("/batches");
 }
