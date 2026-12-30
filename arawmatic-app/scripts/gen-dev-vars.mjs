@@ -32,11 +32,6 @@ const content = [
   `VAPID_PRIVATE_KEY=${vapidPrivateKey}`,
   `VAPID_SUBJECT=https://arawmatic-app.digitalmavira.workers.dev`,
   "",
-  "# Optional backup email providers (uncomment and fill to enable):",
-  "# RESEND_API_KEY=",
-  "# BREVO_API_KEY=",
-  "# EMAIL_FROM=Arawmatic Alerts <alerts@arawmatic.local>",
-  "",
 ].join("\n");
 
 fs.writeFileSync(targetPath, content, { encoding: "utf8", mode: 0o600 });

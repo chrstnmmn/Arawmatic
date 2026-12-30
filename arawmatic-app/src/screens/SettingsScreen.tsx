@@ -67,7 +67,6 @@ export function SettingsScreen({
   onInstallClick,
 }: SettingsScreenProps) {
   const s = t(language);
-  const [emailInput, setEmailInput] = useState(state.settings.backupEmail);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinValue, setPinValue] = useState("");
@@ -134,17 +133,16 @@ export function SettingsScreen({
 
   const handleTestAlert = async () => {
     setFeedback(null);
-    if (!state.settings.pushEnabled && !state.settings.emailEnabled) {
+    if (!state.settings.pushEnabled) {
       setFeedback(s.settingsPushTurnOnFirst);
       return;
     }
 
     // Preserve iOS user gesture: subscribe/requestPermission before any other await
     if (
-      state.settings.pushEnabled &&
-      (localPushStatus === "not_subscribed" ||
-        localPushStatus === "subscribed" ||
-        localPushStatus === "checking")
+      localPushStatus === "not_subscribed" ||
+      localPushStatus === "subscribed" ||
+      localPushStatus === "checking"
     ) {
       const subRes = await subscribeToWebPush();
       if (subRes.ok) {
@@ -161,10 +159,8 @@ export function SettingsScreen({
         } else if (subRes.reason === "unsupported") {
           setLocalPushStatus("unsupported");
         }
-        if (!state.settings.emailEnabled) {
-          setFeedback(describeSubscribeFailure(subRes));
-          return;
-        }
+        setFeedback(describeSubscribeFailure(subRes));
+        return;
       }
     }
 
@@ -173,11 +169,7 @@ export function SettingsScreen({
       const res = await sendTestAlert();
       await onRefreshState();
       const { delivered, attempted, errors } = res.delivery.pushResult;
-      const parts = [`Push: ${delivered}/${attempted}`];
-      if (res.delivery.emailResult.sent) {
-        parts.push(`Email: sent (${res.delivery.emailResult.provider})`);
-      }
-      let msg = `Test alert sent (${parts.join(" • ")}).`;
+      let msg = `Test alert sent (Push: ${delivered}/${attempted}).`;
       if (delivered > 0) {
         msg += ` ${s.settingsPushSentLockHint}`;
       }
@@ -211,17 +203,6 @@ export function SettingsScreen({
         : localPushStatus === "not_subscribed" || localPushStatus === "unsupported_ios_browser"
           ? "var(--sig-amber)"
           : "var(--tx-muted)";
-
-  const handleSaveEmail = async () => {
-    setBusy(true);
-    setFeedback(null);
-    try {
-      await onUpdateSettings({ backupEmail: emailInput.trim() });
-      setFeedback(s.settingsEmailSaved);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const handlePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -299,48 +280,6 @@ export function SettingsScreen({
           disabled={busy}
           onClick={() => void handleTestAlert()}
         />
-      </section>
-
-      {/* Backup Email — Rectangular ON | OFF */}
-      <section className="panel">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <div style={{ flex: 1 }}>
-            <h2 className="section-title">{s.settingsEmailTitle}</h2>
-            <p className="small-dim">{s.settingsEmailSub}</p>
-          </div>
-          <OnOffPair<"on" | "off">
-            inline
-            value={state.settings.emailEnabled ? "on" : "off"}
-            leftValue="on"
-            leftLabel={s.settingsOn}
-            rightValue="off"
-            rightLabel={s.settingsOff}
-            onChange={(next) => onUpdateSettings({ emailEnabled: next === "on" })}
-          />
-        </div>
-
-        <input
-          className="input"
-          type="email"
-          placeholder={s.settingsEmailPlaceholder}
-          value={emailInput}
-          onChange={(e) => setEmailInput(e.target.value)}
-        />
-        <ActionButton
-          variant="secondary"
-          compact
-          title={s.settingsEmailSave}
-          disabled={busy}
-          onClick={handleSaveEmail}
-        />
-        <p
-          className="small-dim"
-          style={{
-            color: state.emailProviderConfigured ? "var(--sig-ok)" : "var(--tx-muted)",
-          }}
-        >
-          {state.emailProviderConfigured ? s.settingsEmailReady : s.settingsEmailNotReady}
-        </p>
       </section>
 
       {/* Language — Rectangular ENGLISH | TAGALOG-ENGLISH */}

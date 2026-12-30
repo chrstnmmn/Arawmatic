@@ -1,10 +1,6 @@
 // Timing-safe secret verification and HMAC-SHA-256 stateless tokens for Arawmatic Worker.
 
-export interface WorkerRuntimeEnv extends Env {
-  RESEND_API_KEY?: string;
-  BREVO_API_KEY?: string;
-  EMAIL_FROM?: string;
-}
+export type WorkerRuntimeEnv = Env;
 
 const encoder = new TextEncoder();
 

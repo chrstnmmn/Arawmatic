@@ -159,7 +159,6 @@ export async function updateSettings(patch: Partial<AlertSettings>) {
   return apiFetch<{
     ok: boolean;
     settings: AlertSettings;
-    emailProviderConfigured: boolean;
   }>("/settings", {
     method: "PUT",
     body: JSON.stringify(patch),
@@ -190,7 +189,6 @@ export async function sendTestAlert() {
     id: string;
     delivery: {
       pushResult: { attempted: number; delivered: number; errors: string[] };
-      emailResult: { sent: boolean; provider?: string; reason?: string };
     };
   }>("/push/test", { method: "POST" });
 }

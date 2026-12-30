@@ -9,9 +9,4 @@ DEMO_PIN=1234
 # Web Push VAPID keys (Base64URL-encoded P-256 raw public key & PKCS8 private key)
 VAPID_PUBLIC_KEY=replace-with-vapid-public-key
 VAPID_PRIVATE_KEY=replace-with-vapid-private-key-pkcs8
-VAPID_SUBJECT=mailto:alerts@arawmatic.local
-
-# Optional Backup Email fallback (leave unset to keep push-only)
-# RESEND_API_KEY=re_xxxxxxxxx
-# BREVO_API_KEY=xkeysib-xxxxxxxxx
-# EMAIL_FROM=Arawmatic Alerts <alerts@yourdomain.com>
+VAPID_SUBJECT=https://arawmatic-app.digitalmavira.workers.dev

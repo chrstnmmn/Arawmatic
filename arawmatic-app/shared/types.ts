@@ -221,8 +221,6 @@ export interface AlertLogItem {
 
 export interface AlertSettings {
   pushEnabled: boolean;
-  emailEnabled: boolean;
-  backupEmail: string;
   language: AppLanguage;
   updatedAt: number;
 }
@@ -262,7 +260,6 @@ export interface DeviceStatePayload {
   updatedAt: number;
   pendingCommand: PendingCommand | null;
   settings: AlertSettings;
-  emailProviderConfigured: boolean;
   unreadAlertCount: number;
   alerts: AlertLogItem[];
   serverTime: number;

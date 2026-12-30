@@ -16,7 +16,6 @@ import {
 } from "../shared/types";
 import { buildDemoScenario } from "./demo";
 import { DryerHub } from "./dryer-hub";
-import { isEmailProviderConfigured } from "./email";
 import {
   extractBearer,
   signScopedToken,
@@ -485,10 +484,7 @@ app.get("/settings", async (c) => {
     return c.json({ error: "unauthorized" }, 401);
   }
   const settings = await getSettings(c.env.DB, c.env.UNIT_ID);
-  return c.json({
-    settings,
-    emailProviderConfigured: isEmailProviderConfigured(c.env),
-  });
+  return c.json({ settings });
 });
 
 app.put("/settings", async (c) => {
@@ -504,32 +500,25 @@ app.put("/settings", async (c) => {
 
   const current = await getSettings(c.env.DB, c.env.UNIT_ID);
   const pushEnabled = typeof body.pushEnabled === "boolean" ? body.pushEnabled : current.pushEnabled;
-  const emailEnabled =
-    typeof body.emailEnabled === "boolean" ? body.emailEnabled : current.emailEnabled;
-  const backupEmail =
-    typeof body.backupEmail === "string" ? body.backupEmail.trim() : current.backupEmail;
   const language: AppLanguage =
     body.language === "tl_en" ? "tl_en" : body.language === "en" ? "en" : current.language;
   const now = Math.floor(Date.now() / 1000);
 
   await c.env.DB.prepare(
     `INSERT INTO alert_settings (unit_id, push_enabled, email_enabled, backup_email, language, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, 0, '', ?, ?)
      ON CONFLICT(unit_id) DO UPDATE SET
        push_enabled = excluded.push_enabled,
-       email_enabled = excluded.email_enabled,
-       backup_email = excluded.backup_email,
        language = excluded.language,
        updated_at = excluded.updated_at`
   )
-    .bind(c.env.UNIT_ID, pushEnabled ? 1 : 0, emailEnabled ? 1 : 0, backupEmail, language, now)
+    .bind(c.env.UNIT_ID, pushEnabled ? 1 : 0, language, now)
     .run();
 
   c.executionCtx.waitUntil(getHubStub(c.env).invalidateAndBroadcast());
   return c.json({
     ok: true,
-    settings: { pushEnabled, emailEnabled, backupEmail, language, updatedAt: now },
-    emailProviderConfigured: isEmailProviderConfigured(c.env),
+    settings: { pushEnabled, language, updatedAt: now },
   });
 });
 

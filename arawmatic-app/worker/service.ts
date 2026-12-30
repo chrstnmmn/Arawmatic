@@ -16,7 +16,6 @@ import {
   type PendingCommand,
 } from "../shared/types";
 import { buildDemoScenario, buildScenarioGrid } from "./demo";
-import { isEmailProviderConfigured, sendBackupEmail } from "./email";
 import type { WorkerRuntimeEnv } from "./security";
 import { sendWebPushBroadcast } from "./webpush";
 
@@ -45,8 +44,6 @@ interface DeviceStateRow {
 interface AlertSettingsRow {
   unit_id: string;
   push_enabled: number;
-  email_enabled: number;
-  backup_email: string;
   language: string;
   updated_at: number;
 }
@@ -109,7 +106,7 @@ export function logErr(event: string, err: unknown): void {
 export async function getSettings(db: D1Database, unitId: string): Promise<AlertSettings> {
   const row = await db
     .prepare(
-      "SELECT unit_id, push_enabled, email_enabled, backup_email, language, updated_at FROM alert_settings WHERE unit_id = ?"
+      "SELECT unit_id, push_enabled, language, updated_at FROM alert_settings WHERE unit_id = ?"
     )
     .bind(unitId)
     .first<AlertSettingsRow>();
@@ -117,8 +114,6 @@ export async function getSettings(db: D1Database, unitId: string): Promise<Alert
   if (!row) {
     return {
       pushEnabled: true,
-      emailEnabled: false,
-      backupEmail: "",
       language: "en",
       updatedAt: Math.floor(Date.now() / 1000),
     };
@@ -126,8 +121,6 @@ export async function getSettings(db: D1Database, unitId: string): Promise<Alert
 
   return {
     pushEnabled: row.push_enabled === 1,
-    emailEnabled: row.email_enabled === 1,
-    backupEmail: row.backup_email,
     language: row.language === "tl_en" ? "tl_en" : "en",
     updatedAt: row.updated_at,
   };
@@ -167,25 +160,13 @@ export async function fanOutAlert(
       )
     : { attempted: 0, delivered: 0, removedExpired: 0, errors: ["push_disabled"] };
 
-  const emailResult =
-    settings.emailEnabled && settings.backupEmail
-      ? await sendBackupEmail(
-          env,
-          settings.backupEmail,
-          `[Arawmatic] ${title}`,
-          `${body}\n\nUnit: ${env.UNIT_NAME} (${env.FARM_NAME})`
-        )
-      : { sent: false, reason: settings.emailEnabled ? "no_email_saved" : "email_disabled" };
-
   logJson("alert_fanout", {
     alertType: alert.alertType,
     pushDelivered: pushResult.delivered,
     pushAttempted: pushResult.attempted,
-    emailSent: emailResult.sent,
-    emailReason: emailResult.reason,
   });
 
-  return { pushResult, emailResult };
+  return { pushResult };
 }
 
 export async function recordAndFanOutAlert(
@@ -418,7 +399,6 @@ export async function buildDeviceStatePayload(
     updatedAt: current.updated_at,
     pendingCommand,
     settings,
-    emailProviderConfigured: isEmailProviderConfigured(env),
     unreadAlertCount: unreadRow?.cnt ?? 0,
     alerts,
     serverTime: now,

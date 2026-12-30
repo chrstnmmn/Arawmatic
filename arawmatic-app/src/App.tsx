@@ -385,7 +385,6 @@ export function App() {
         ? {
             ...prev,
             settings: res.settings,
-            emailProviderConfigured: res.emailProviderConfigured,
           }
         : prev
     );
