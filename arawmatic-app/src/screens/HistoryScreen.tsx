@@ -229,7 +229,7 @@ export function HistoryScreen({ language }: HistoryScreenProps) {
               </p>
             )}
           </div>
-          <ChartIcon size={24} color="var(--sig-amber)" />
+          <ChartIcon size={24} className="icon-breathe icon-breathe--amber" />
         </div>
 
         <div className="seg-tabs-3" role="tablist">
@@ -258,7 +258,9 @@ export function HistoryScreen({ language }: HistoryScreenProps) {
             <span className="small-dim">Loading...</span>
           </div>
         ) : (
-          renderChart()
+          <div key={chartTab} className="chart-stage">
+            {renderChart()}
+          </div>
         )}
       </section>
 

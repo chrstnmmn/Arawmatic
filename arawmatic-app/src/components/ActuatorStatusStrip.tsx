@@ -10,10 +10,10 @@ export function ActuatorStatusStrip({ actuatorBits, labels }: ActuatorStatusStri
   const heaterOn = (actuatorBits & ActuatorBit.HEATER) !== 0;
   const fanOn = (actuatorBits & ActuatorBit.FAN) !== 0;
 
-  const items = [
-    { key: "uv", label: labels.uv, on: uvOn, color: "var(--sig-amber)" },
-    { key: "heater", label: labels.heater, on: heaterOn, color: "var(--sig-amber)" },
-    { key: "fan", label: labels.fan, on: fanOn, color: "var(--sig-cool)" },
+  const items: { key: string; label: string; on: boolean; tone: "amber" | "cool" }[] = [
+    { key: "uv", label: labels.uv, on: uvOn, tone: "amber" },
+    { key: "heater", label: labels.heater, on: heaterOn, tone: "amber" },
+    { key: "fan", label: labels.fan, on: fanOn, tone: "cool" },
   ];
 
   return (
@@ -24,8 +24,7 @@ export function ActuatorStatusStrip({ actuatorBits, labels }: ActuatorStatusStri
           className={`actuator-item${item.on ? " actuator-item--on" : ""}`}
         >
           <span
-            className="actuator-dot"
-            style={item.on ? { backgroundColor: item.color } : undefined}
+            className={item.on ? `actuator-dot actuator-dot--${item.tone}` : "actuator-dot"}
             aria-hidden="true"
           />
           <span>

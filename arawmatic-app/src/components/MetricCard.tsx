@@ -59,6 +59,7 @@ export function MetricCard(props: MetricCardProps) {
             strokeWidth="6.5"
           />
           <circle
+            className="metric-donut-ring"
             cx="46"
             cy="46"
             r={r}

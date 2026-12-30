@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CommandType,
   DryerMode,
@@ -71,6 +71,12 @@ export function LiveScreen({
   const [notice, setNotice] = useState<string | null>(null);
   const preflightMaxRef = useRef(0);
 
+  useEffect(() => {
+    if (state.mode === DryerMode.PREFLIGHT) {
+      setStopModalOpen(false);
+    }
+  }, [state.mode]);
+
   const controlsLocked = state.offline || busy;
   const acidityKey = getAcidityStatus(state.mode, state.gasResOhm);
   const acidityText = s.acidity[acidityKey];
@@ -95,14 +101,14 @@ export function LiveScreen({
     switch (state.mode) {
       case DryerMode.PREFLIGHT:
         return {
-          icon: <SunIcon size={28} color="var(--sig-amber)" />,
+          icon: <SunIcon size={28} className="icon-breathe icon-breathe--amber" />,
           eyebrow: `${s.modePreflightEyebrow} • ${batchLabel}`,
           title: s.modePreflightTitle,
           sub: s.modePreflightSub,
         };
       case DryerMode.SUN_BAKING:
         return {
-          icon: <SunIcon size={28} color="var(--sig-amber)" />,
+          icon: <SunIcon size={28} className="icon-breathe icon-breathe--amber" />,
           eyebrow: `${s.modeSunEyebrow} • ${batchLabel}`,
           title: s.modeSunTitle,
           sub: s.modeSunSub,
@@ -112,7 +118,11 @@ export function LiveScreen({
           icon: (
             <CloudIcon
               size={28}
-              color={isHotspot ? "var(--sig-danger)" : "var(--sig-cool)"}
+              className={
+                isHotspot
+                  ? "icon-breathe icon-breathe--danger"
+                  : "icon-breathe icon-breathe--cool"
+              }
             />
           ),
           eyebrow: `${s.modeCloudEyebrow} • ${batchLabel}`,
@@ -121,35 +131,35 @@ export function LiveScreen({
         };
       case DryerMode.AERATION:
         return {
-          icon: <WindIcon size={28} color="var(--sig-cool)" />,
+          icon: <WindIcon size={28} className="icon-breathe icon-breathe--cool" />,
           eyebrow: `${s.modeAerationEyebrow} • ${batchLabel}`,
           title: s.modeAerationTitle,
           sub: s.modeAerationSub,
         };
       case DryerMode.COMPLETE:
         return {
-          icon: <CheckIcon size={28} color="var(--sig-ok)" />,
+          icon: <CheckIcon size={28} className="icon-breathe icon-breathe--ok" />,
           eyebrow: `${s.modeCompleteEyebrow} • ${batchLabel}`,
           title: s.modeCompleteTitle,
           sub: s.modeCompleteSub,
         };
       case DryerMode.FAULT:
         return {
-          icon: <AlertIcon size={28} color="var(--sig-danger)" />,
+          icon: <AlertIcon size={28} className="icon-breathe icon-breathe--danger" />,
           eyebrow: `${s.modeFaultEyebrow} • ${batchLabel}`,
           title: s.modeFaultTitle,
           sub: s.modeFaultSub,
         };
       case DryerMode.MANUAL_COOLDOWN:
         return {
-          icon: <WindIcon size={28} color="var(--sig-cool)" />,
+          icon: <WindIcon size={28} className="icon-breathe icon-breathe--cool" />,
           eyebrow: `${s.modeCooldownEyebrow} • ${batchLabel}`,
           title: s.modeCooldownTitle,
           sub: s.modeCooldownSub,
         };
       case DryerMode.RECOVERY:
         return {
-          icon: <PowerIcon size={28} color="var(--sig-amber)" />,
+          icon: <PowerIcon size={28} className="icon-breathe icon-breathe--amber" />,
           eyebrow: `${s.modeRecoveryEyebrow} • ${batchLabel}`,
           title: s.modeRecoveryTitle,
           sub: s.modeRecoverySub,
@@ -157,7 +167,7 @@ export function LiveScreen({
       case DryerMode.IDLE:
       default:
         return {
-          icon: <StandbyDotIcon size={28} color="var(--tx-secondary)" />,
+          icon: <StandbyDotIcon size={28} className="icon-breathe icon-breathe--idle" />,
           eyebrow: `${s.modeIdleEyebrow} • ${batchLabel}`,
           title: s.modeIdleTitle,
           sub: s.modeIdleSub,
@@ -241,7 +251,7 @@ export function LiveScreen({
 
       {/* M09b HMI Powered Off (Device Offline) — exact match to Figma P2 / M09b */}
       {state.offline ? (
-        <>
+        <div key="offline" className="mode-stage">
           <section className="panel-tight" role="alert">
             <div className="panel-body">
               <div className="phase-header">
@@ -250,7 +260,7 @@ export function LiveScreen({
                     {s.offlineHmiTitle}
                   </h1>
                 </div>
-                <PowerIcon size={22} color="var(--sig-danger)" />
+                <PowerIcon size={22} className="icon-breathe icon-breathe--danger" />
               </div>
 
               <p className="phase-sub">{s.offlineHmiSub}</p>
@@ -333,7 +343,7 @@ export function LiveScreen({
           <p className="small-dim" style={{ textAlign: "center" }}>
             {s.offlineAutoListen}
           </p>
-        </>
+        </div>
       ) : (
         <>
       {notice && (
@@ -346,7 +356,7 @@ export function LiveScreen({
 
       {/* Unified flat borderless status panel: Header + Metrics + Hairline + Flush Actuator Strip */}
       <section className="panel-tight">
-        <div className="panel-body">
+        <div key={state.mode} className="panel-body mode-stage">
           <div className="phase-header">
             <div className="phase-header-text">
               <span className="phase-eyebrow">{hdr.eyebrow}</span>
@@ -422,14 +432,14 @@ export function LiveScreen({
                     <div key={label} className="check-row">
                       <div className="check-left">
                         <span
-                          className="check-dot"
-                          style={{
-                            backgroundColor: passed
-                              ? "var(--sig-ok)"
-                              : checking
-                                ? "var(--sig-amber)"
-                                : "#3B4352",
-                          }}
+                          className={checking ? "check-dot check-dot--checking" : "check-dot"}
+                          style={
+                            checking
+                              ? undefined
+                              : {
+                                  backgroundColor: passed ? "var(--sig-ok)" : "#3B4352",
+                                }
+                          }
                           aria-hidden="true"
                         />
                         <span>{label}</span>

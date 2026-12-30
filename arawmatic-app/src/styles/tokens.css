@@ -53,6 +53,10 @@
   --sp-xl: 20px;
 
   /* Motion */
-  --t-press: 80ms;
-  --t-fade: 160ms;
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+  --t-press: 110ms;
+  --t-fade: 200ms;
+  --t-tab: 260ms;
+  --t-breathe: 3.2s;
 }

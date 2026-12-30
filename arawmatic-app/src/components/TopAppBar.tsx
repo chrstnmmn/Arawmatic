@@ -5,6 +5,7 @@ interface TopAppBarProps {
   statusText: string;
   statusTone: "ok" | "amber" | "cool" | "danger" | "muted";
   unreadCount: number;
+  alertsDisabled?: boolean;
   onOpenAlerts: () => void;
 }
 
@@ -13,6 +14,7 @@ export function TopAppBar({
   statusText,
   statusTone,
   unreadCount,
+  alertsDisabled = false,
   onOpenAlerts,
 }: TopAppBarProps) {
   const dotClass =
@@ -33,6 +35,7 @@ export function TopAppBar({
       <button
         type="button"
         className="topbar-bell"
+        disabled={alertsDisabled}
         aria-label={unreadCount > 0 ? `Alerts (${unreadCount} unread)` : "Alerts"}
         onClick={onOpenAlerts}
       >

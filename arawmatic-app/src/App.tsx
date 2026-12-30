@@ -31,6 +31,9 @@ import { OnboardingScreen } from "./screens/OnboardingScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { ThermalScreen } from "./screens/ThermalScreen";
 
+const TAB_ORDER: AppTab[] = ["live", "thermal", "history", "settings"];
+type TabDirection = "forward" | "backward" | "fade";
+
 function readTabFromHash(): AppTab {
   const raw = window.location.hash.replace(/^#/, "");
   if (raw === "thermal" || raw === "history" || raw === "settings") return raw;
@@ -41,6 +44,7 @@ export function App() {
   const [paired, setPaired] = useState<boolean>(() => Boolean(getStoredSessionToken()));
   const [state, setState] = useState<DeviceStatePayload | null>(null);
   const [activeTab, setActiveTab] = useState<AppTab>(() => readTabFromHash());
+  const [tabDirection, setTabDirection] = useState<TabDirection>("fade");
   const [language, setLanguage] = useState<AppLanguage>("en");
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [demoToken, setDemoToken] = useState<string | null>(() => getStoredDemoToken());
@@ -51,6 +55,46 @@ export function App() {
   const [connectSlow, setConnectSlow] = useState(false);
   const reconnectWsRef = useRef<(() => void) | null>(null);
   const sendWsCommandRef = useRef<((cmdType: CommandTypeValue) => boolean) | null>(null);
+  const activeTabRef = useRef<AppTab>(activeTab);
+  activeTabRef.current = activeTab;
+  const isPreflightRef = useRef<boolean>(false);
+
+  const elapsedSinceRecv = Math.max(0, Math.floor((nowMs - stateReceivedAtMs) / 1000));
+  const liveLastSeenSec = state ? state.lastSeenSec + elapsedSinceRecv : 0;
+  const timeoutSec = state?.offlineTimeoutSec || 12;
+  const liveOffline = state ? state.offline || liveLastSeenSec > timeoutSec : false;
+  const isPreflight = Boolean(paired && state && !liveOffline && state.mode === DryerMode.PREFLIGHT);
+  isPreflightRef.current = isPreflight;
+
+  const navigateToTab = useCallback(
+    (nextTab: AppTab, opts?: { syncHash?: boolean; scrollTop?: boolean }) => {
+      if (isPreflightRef.current && nextTab !== "live") {
+        if (window.location.hash !== "#live") {
+          window.location.hash = "live";
+        }
+        return;
+      }
+      if (nextTab === activeTabRef.current) {
+        if (opts?.syncHash && window.location.hash !== `#${nextTab}`) {
+          window.location.hash = nextTab;
+        }
+        return;
+      }
+      const prevIdx = TAB_ORDER.indexOf(activeTabRef.current);
+      const nextIdx = TAB_ORDER.indexOf(nextTab);
+      const dir: TabDirection = nextIdx > prevIdx ? "forward" : "backward";
+      activeTabRef.current = nextTab;
+      setTabDirection(dir);
+      setActiveTab(nextTab);
+      if (opts?.syncHash !== false && window.location.hash !== `#${nextTab}`) {
+        window.location.hash = nextTab;
+      }
+      if (opts?.scrollTop !== false) {
+        window.scrollTo({ top: 0, behavior: "auto" });
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     const tick = window.setInterval(() => {
@@ -68,14 +112,21 @@ export function App() {
       e.preventDefault();
       setInstallPrompt(e as BeforeInstallPromptEvent);
     };
-    const handleHashChange = () => setActiveTab(readTabFromHash());
+    const handleHashChange = () => navigateToTab(readTabFromHash(), { syncHash: false });
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     window.addEventListener("hashchange", handleHashChange);
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
       window.removeEventListener("hashchange", handleHashChange);
     };
-  }, []);
+  }, [navigateToTab]);
+
+  useEffect(() => {
+    if (!isPreflight) return;
+    setAlertsOpen(false);
+    navigateToTab("live", { syncHash: true, scrollTop: false });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [isPreflight, navigateToTab]);
 
   useEffect(() => {
     if (!paired || state) {
@@ -303,8 +354,7 @@ export function App() {
   }, [refreshState]);
 
   const handleSelectTab = (tab: AppTab) => {
-    setActiveTab(tab);
-    window.location.hash = tab;
+    navigateToTab(tab, { syncHash: true });
   };
 
   const handleInstallClick = async () => {
@@ -408,10 +458,6 @@ export function App() {
     );
   }
 
-  const elapsedSinceRecv = Math.max(0, Math.floor((nowMs - stateReceivedAtMs) / 1000));
-  const liveLastSeenSec = state.lastSeenSec + elapsedSinceRecv;
-  const timeoutSec = state.offlineTimeoutSec || 12;
-  const liveOffline = state.offline || liveLastSeenSec > timeoutSec;
   const liveState: DeviceStatePayload = {
     ...state,
     lastSeenSec: liveLastSeenSec,
@@ -445,42 +491,46 @@ export function App() {
         statusText={statusText}
         statusTone={statusTone}
         unreadCount={liveState.unreadAlertCount}
+        alertsDisabled={isPreflight}
         onOpenAlerts={() => setAlertsOpen(true)}
       />
 
-      {activeTab === "live" && (
-        <LiveScreen
-          state={liveState}
-          language={language}
-          demoUnlocked={demoUnlocked}
-          onCommand={handleCommand}
-          onDemoScenario={handleDemoScenario}
-          onRetryConnection={handleRetryConnection}
-          onOpenThermal={() => handleSelectTab("thermal")}
-          onOpenHistory={() => handleSelectTab("history")}
-        />
-      )}
+      <div key={activeTab} className={`tab-stage tab-stage--${tabDirection}`}>
+        {activeTab === "live" && (
+          <LiveScreen
+            state={liveState}
+            language={language}
+            demoUnlocked={demoUnlocked}
+            onCommand={handleCommand}
+            onDemoScenario={handleDemoScenario}
+            onRetryConnection={handleRetryConnection}
+            onOpenThermal={() => handleSelectTab("thermal")}
+            onOpenHistory={() => handleSelectTab("history")}
+          />
+        )}
 
-      {activeTab === "thermal" && <ThermalScreen state={liveState} language={language} />}
+        {activeTab === "thermal" && <ThermalScreen state={liveState} language={language} />}
 
-      {activeTab === "history" && <HistoryScreen language={language} />}
+        {activeTab === "history" && <HistoryScreen language={language} />}
 
-      {activeTab === "settings" && (
-        <SettingsScreen
-          state={liveState}
-          language={language}
-          demoUnlocked={demoUnlocked}
-          installPrompt={installPrompt}
-          onUpdateSettings={handleUpdateSettings}
-          onDemoUnlocked={(tok) => setDemoToken(tok)}
-          onDemoScenario={handleDemoScenario}
-          onUnpair={handleUnpair}
-          onInstallClick={handleInstallClick}
-        />
-      )}
+        {activeTab === "settings" && (
+          <SettingsScreen
+            state={liveState}
+            language={language}
+            demoUnlocked={demoUnlocked}
+            installPrompt={installPrompt}
+            onUpdateSettings={handleUpdateSettings}
+            onDemoUnlocked={(tok) => setDemoToken(tok)}
+            onDemoScenario={handleDemoScenario}
+            onUnpair={handleUnpair}
+            onInstallClick={handleInstallClick}
+          />
+        )}
+      </div>
 
       <BottomTabBar
         activeTab={activeTab}
+        lockedToLive={isPreflight}
         labels={{
           live: s.navLive,
           thermal: s.navThermal,

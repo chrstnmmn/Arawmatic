@@ -47,7 +47,14 @@ export function ThermalScreen({ state, language }: ThermalScreenProps) {
           </div>
           <ThermalIcon
             size={24}
-            color={!isThermalActive ? "var(--tx-muted)" : tripped ? "var(--sig-danger)" : "var(--sig-amber)"}
+            color={!isThermalActive ? "var(--tx-muted)" : undefined}
+            className={
+              isThermalActive
+                ? tripped
+                  ? "icon-breathe icon-breathe--danger"
+                  : "icon-breathe icon-breathe--amber"
+                : undefined
+            }
           />
         </div>
 
@@ -159,9 +166,9 @@ export function ThermalScreen({ state, language }: ThermalScreenProps) {
         {!isThermalActive ? (
           <ThermalIcon size={20} color="var(--tx-muted)" />
         ) : tripped ? (
-          <AlertIcon size={20} color="var(--sig-danger)" />
+          <AlertIcon size={20} className="icon-breathe icon-breathe--danger" />
         ) : (
-          <CheckIcon size={20} color="var(--sig-ok)" />
+          <CheckIcon size={20} className="icon-breathe icon-breathe--ok" />
         )}
       </div>
     </main>

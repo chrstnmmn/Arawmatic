@@ -88,7 +88,7 @@ export function OnboardingScreen({
   return (
     <main className="app-main app-main--no-nav" style={{ justifyContent: "center" }}>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "12px 0 6px" }}>
-        <SunIcon size={40} color="var(--sig-amber)" />
+        <SunIcon size={40} className="icon-breathe icon-breathe--amber" />
         <span className="phase-eyebrow">{s.pairEyebrow}</span>
         <h1 className="phase-title" style={{ textAlign: "center", fontSize: 24 }}>
           {s.pairTitle}
