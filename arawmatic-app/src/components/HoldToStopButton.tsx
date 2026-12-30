@@ -4,10 +4,10 @@ const HOLD_DURATION_MS = 3000;
 
 interface HoldToStopButtonProps {
   idleTitle: string;
-  idleSubtitle: string;
+  idleSubtitle?: string;
   holdingLabel: (secLeft: number) => string;
   stoppingLabel: string;
-  holdingSubtitle: string;
+  holdingSubtitle?: string;
   disabled?: boolean;
   onComplete: () => void;
 }
@@ -88,7 +88,7 @@ export function HoldToStopButton({
       type="button"
       disabled={disabled}
       className={`hold-btn${holding ? " hold-btn--holding" : ""}`}
-      aria-label={`${idleTitle}. ${idleSubtitle}`}
+      aria-label={idleSubtitle ? `${idleTitle}. ${idleSubtitle}` : idleTitle}
       onPointerDown={(e) => {
         if (disabled) return;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -112,7 +112,7 @@ export function HoldToStopButton({
     >
       <span className="hold-layer hold-layer--base" aria-hidden="true">
         <span className="btn-title">{activeTitle}</span>
-        <span className="btn-sub">{activeSubtitle}</span>
+        {activeSubtitle && <span className="btn-sub">{activeSubtitle}</span>}
       </span>
 
       <span
@@ -121,7 +121,7 @@ export function HoldToStopButton({
         style={{ clipPath: `inset(0 ${100 - progress}% 0 0)` }}
       >
         <span className="btn-title">{activeTitle}</span>
-        <span className="btn-sub">{activeSubtitle}</span>
+        {activeSubtitle && <span className="btn-sub">{activeSubtitle}</span>}
       </span>
     </button>
   );

@@ -18,6 +18,8 @@ extern const lv_font_t ui_font_jbmono_m_10;
 extern const lv_font_t ui_font_jbmono_b_12;
 extern const lv_font_t ui_font_jbmono_b_20;
 extern const lv_font_t ui_font_jbmono_b_56;
+extern const lv_font_t ui_font_jbmono_b_76;
+extern const lv_font_t ui_font_inter_b_20;
 
 #ifndef EXT_FONT_DESC_T
 #define EXT_FONT_DESC_T

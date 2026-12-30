@@ -795,58 +795,6 @@
                   "useStaticText": true
                 },
                 {
-                  "objID": "9360ccbe-c3ba-4949-a20a-737c3d5d9da8",
-                  "type": "LVGLLabelWidget",
-                  "left": 18,
-                  "top": 37,
-                  "width": 352,
-                  "height": 15,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "isStateStyle": false,
-                    "objID": "e8f96fe5-e0cd-477b-860f-a038d10871f1",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "content",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "3a73f61c-8c4b-44e0-880b-1bfef9a30a30",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "text_color": "tx_muted",
-                          "text_font": "inter_r_12"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Place fermented cacao beans inside, then tap START DRYING.",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
-                },
-                {
                   "objID": "1ccac600-1d8d-4e64-b0b2-ea64742227b6",
                   "type": "LVGLPanelWidget",
                   "left": 14,
@@ -2552,6 +2500,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
+                  "identifier": "panel_01_scale",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "px",
@@ -3729,7 +3678,7 @@
                   "objID": "062d97b1-963c-4e6a-c7ef-e25ff5a754ec",
                   "type": "LVGLButtonWidget",
                   "left": 14,
-                  "top": 24,
+                  "top": 37,
                   "width": 346,
                   "height": 102,
                   "customInputs": [],
@@ -3800,58 +3749,6 @@
                       "longMode": "WRAP",
                       "recolor": false,
                       "useStaticText": true
-                    },
-                    {
-                      "objID": "39e61eba-2d88-4325-ba89-ecd1e9be0715",
-                      "type": "LVGLLabelWidget",
-                      "left": 0,
-                      "top": 0,
-                      "width": 84,
-                      "height": 13,
-                      "customInputs": [],
-                      "customOutputs": [],
-                      "style": {
-                        "isStateStyle": false,
-                        "objID": "3bdf13ba-ed8d-4600-e244-455986c3a561",
-                        "useStyle": "default",
-                        "conditionalStyles": [],
-                        "childStyles": []
-                      },
-                      "timeline": [],
-                      "eventHandlers": [],
-                      "leftUnit": "px",
-                      "topUnit": "px",
-                      "widthUnit": "content",
-                      "heightUnit": "content",
-                      "children": [],
-                      "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                      "hiddenFlagType": "literal",
-                      "clickableFlagType": "literal",
-                      "flagScrollbarMode": "",
-                      "flagScrollDirection": "",
-                      "scrollSnapX": "",
-                      "scrollSnapY": "",
-                      "checkedStateType": "literal",
-                      "disabledStateType": "literal",
-                      "states": "",
-                      "localStyles": {
-                        "objID": "83621e1c-7bdf-4aee-8fab-bbb321a35f73",
-                        "definition": {
-                          "MAIN": {
-                            "DEFAULT": {
-                              "text_color": "tx_amber_sub",
-                              "text_font": "jbmono_b_12"
-                            }
-                          }
-                        }
-                      },
-                      "group": "",
-                      "groupIndex": 0,
-                      "text": "TAP TO BEGIN",
-                      "textType": "literal",
-                      "longMode": "WRAP",
-                      "recolor": false,
-                      "useStaticText": true
                     }
                   ],
                   "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_ON_FOCUS|SCROLL_WITH_ARROW|SNAPPABLE",
@@ -3886,59 +3783,6 @@
                   },
                   "group": "",
                   "groupIndex": 0
-                },
-                {
-                  "objID": "acf5c4cf-ad75-4430-d1c3-303c0becb314",
-                  "type": "LVGLLabelWidget",
-                  "left": 14,
-                  "top": 138,
-                  "width": 346,
-                  "height": 15,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "isStateStyle": false,
-                    "objID": "4826877f-8a48-4d44-f468-654acfcf1e7c",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "px",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "00db2f53-c8f8-41ef-bdcf-b6b9672290d3",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "text_align": "CENTER",
-                          "text_color": "tx_muted",
-                          "text_font": "inter_r_12"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Runs a 5-second safety check, then runs automatically.",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
                 }
               ],
               "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
@@ -4349,58 +4193,6 @@
                   "group": "",
                   "groupIndex": 0,
                   "text": "Safety Check Before Starting",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
-                },
-                {
-                  "objID": "4073979b-951d-4326-d085-f7ed554492b3",
-                  "type": "LVGLLabelWidget",
-                  "left": 28,
-                  "top": 52,
-                  "width": 306,
-                  "height": 15,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "isStateStyle": false,
-                    "objID": "f3ebdce5-a87f-4828-c225-74b06e08c55e",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "content",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "164a2be4-b3b5-4cd8-d1c1-031c8708dede",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "text_color": "tx_muted",
-                          "text_font": "inter_r_12"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Verifying all sensors and heaters before applying heat.",
                   "textType": "literal",
                   "longMode": "WRAP",
                   "recolor": false,
@@ -5558,59 +5350,6 @@
                   "groupIndex": 0
                 },
                 {
-                  "objID": "52b396f1-133c-4f4c-90f4-450bbca93df5",
-                  "type": "LVGLLabelWidget",
-                  "left": 28,
-                  "top": 413,
-                  "width": 764,
-                  "height": 15,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "isStateStyle": false,
-                    "objID": "8e618788-df51-4b61-ea6b-b3b41fa1dbbf",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "px",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "f0b1043e-e6c2-4228-a4ca-45847b6ee138",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "text_align": "CENTER",
-                          "text_color": "tx_muted",
-                          "text_font": "inter_r_12"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Drying starts automatically once all checks pass.",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
-                },
-                {
                   "objID": "550dcdcc-cc01-4869-9773-e9f1efd8bc88",
                   "type": "LVGLButtonWidget",
                   "left": 290,
@@ -5674,7 +5413,7 @@
                             "DEFAULT": {
                               "align": "CENTER",
                               "text_color": "tx_btn_light",
-                              "text_font": "inter_b_18"
+                              "text_font": "inter_b_20"
                             }
                           }
                         }
@@ -8420,6 +8159,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
+                  "identifier": "panel_03_scale",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "px",
@@ -9960,14 +9700,14 @@
                       "MAIN": {
                         "DEFAULT": {
                           "text_color": "#F5F7FA",
-                          "text_font": "inter_b_18"
+                          "text_font": "inter_b_20"
                         }
                       }
                     }
                   },
                   "group": "",
                   "groupIndex": 0,
-                  "text": "HOLD 3s TO STOP DRYING",
+                  "text": "HOLD TO STOP DRYING",
                   "textType": "literal",
                   "longMode": "WRAP",
                   "recolor": false,
@@ -12801,14 +12541,14 @@
                       "MAIN": {
                         "DEFAULT": {
                           "text_color": "#F5F7FA",
-                          "text_font": "inter_b_18"
+                          "text_font": "inter_b_20"
                         }
                       }
                     }
                   },
                   "group": "",
                   "groupIndex": 0,
-                  "text": "HOLD 3s TO STOP DRYING",
+                  "text": "HOLD TO STOP DRYING",
                   "textType": "literal",
                   "longMode": "WRAP",
                   "recolor": false,
@@ -13044,6 +12784,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
+                  "identifier": "panel_04_scale",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "px",
@@ -14955,7 +14696,7 @@
                       "objID": "48ce2bc7-5bf2-4541-e38c-72bb24cd75ec",
                       "type": "LVGLLabelWidget",
                       "left": 0,
-                      "top": 55,
+                      "top": 44,
                       "width": 578,
                       "height": 20,
                       "customInputs": [],
@@ -14990,8 +14731,8 @@
                           "MAIN": {
                             "DEFAULT": {
                               "text_align": "CENTER",
-                              "text_color": "tx_primary",
-                              "text_font": "inter_b_16"
+                              "text_color": "#8E97A3",
+                              "text_font": "inter_r_12"
                             }
                           }
                         }
@@ -15008,7 +14749,7 @@
                       "objID": "0dd69627-fd00-4043-b6c4-3f5f53171229",
                       "type": "LVGLLabelWidget",
                       "left": 0,
-                      "top": 84,
+                      "top": 72,
                       "width": 578,
                       "height": 42,
                       "customInputs": [],
@@ -15045,7 +14786,7 @@
                             "DEFAULT": {
                               "text_align": "CENTER",
                               "text_color": "tx_primary",
-                              "text_font": "jbmono_b_56"
+                              "text_font": "jbmono_b_76"
                             }
                           }
                         }
@@ -15062,7 +14803,7 @@
                       "objID": "b38760fb-be78-4640-b225-300a106cbb3d",
                       "type": "LVGLLabelWidget",
                       "left": 0,
-                      "top": 168,
+                      "top": 174,
                       "width": 578,
                       "height": 12,
                       "customInputs": [],
@@ -15115,7 +14856,7 @@
                       "objID": "1969d18a-0d0f-463a-8fdb-2a600255492b",
                       "type": "LVGLBarWidget",
                       "left": 28,
-                      "top": 191,
+                      "top": 202,
                       "width": 522,
                       "height": 14,
                       "customInputs": [],
@@ -15179,59 +14920,6 @@
                       "valueStartType": "literal",
                       "previewValueStart": "0",
                       "enableAnimation": false
-                    },
-                    {
-                      "objID": "1eacdec1-d624-4a93-e90d-fa7b418559df",
-                      "type": "LVGLLabelWidget",
-                      "left": 0,
-                      "top": 215,
-                      "width": 578,
-                      "height": 15,
-                      "customInputs": [],
-                      "customOutputs": [],
-                      "style": {
-                        "isStateStyle": false,
-                        "objID": "7fc2ff52-c09a-4089-c29a-7a1f38d6101f",
-                        "useStyle": "default",
-                        "conditionalStyles": [],
-                        "childStyles": []
-                      },
-                      "timeline": [],
-                      "eventHandlers": [],
-                      "leftUnit": "px",
-                      "topUnit": "px",
-                      "widthUnit": "px",
-                      "heightUnit": "content",
-                      "children": [],
-                      "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                      "hiddenFlagType": "literal",
-                      "clickableFlagType": "literal",
-                      "flagScrollbarMode": "",
-                      "flagScrollDirection": "",
-                      "scrollSnapX": "",
-                      "scrollSnapY": "",
-                      "checkedStateType": "literal",
-                      "disabledStateType": "literal",
-                      "states": "",
-                      "localStyles": {
-                        "objID": "6a5eb104-f3ff-41ca-9d2a-4408743f4587",
-                        "definition": {
-                          "MAIN": {
-                            "DEFAULT": {
-                              "text_align": "CENTER",
-                              "text_color": "tx_topbar_sub",
-                              "text_font": "inter_r_12"
-                            }
-                          }
-                        }
-                      },
-                      "group": "",
-                      "groupIndex": 0,
-                      "text": "Beans are dry. Heaters are OFF while the fan cools the chamber.",
-                      "textType": "literal",
-                      "longMode": "WRAP",
-                      "recolor": false,
-                      "useStaticText": true
                     }
                   ],
                   "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
@@ -16356,6 +16044,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
+                  "identifier": "panel_05_scale",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "px",
@@ -17667,14 +17356,14 @@
                       "MAIN": {
                         "DEFAULT": {
                           "text_color": "#F5F7FA",
-                          "text_font": "inter_b_18"
+                          "text_font": "inter_b_20"
                         }
                       }
                     }
                   },
                   "group": "",
                   "groupIndex": 0,
-                  "text": "HOLD 3s TO STOP COOLING",
+                  "text": "HOLD TO STOP COOLING",
                   "textType": "literal",
                   "longMode": "WRAP",
                   "recolor": false,
@@ -18465,7 +18154,7 @@
                       "objID": "9255dd58-6f4c-4081-fa55-467e857997bf",
                       "type": "LVGLLabelWidget",
                       "left": 28,
-                      "top": 32,
+                      "top": 43,
                       "width": 325,
                       "height": 26,
                       "customInputs": [],
@@ -18508,58 +18197,6 @@
                       "group": "",
                       "groupIndex": 0,
                       "text": "BEANS READY FOR ROASTING",
-                      "textType": "literal",
-                      "longMode": "WRAP",
-                      "recolor": false,
-                      "useStaticText": true
-                    },
-                    {
-                      "objID": "e0e3d2a9-d970-4aed-ad01-16d624013117",
-                      "type": "LVGLLabelWidget",
-                      "left": 28,
-                      "top": 65,
-                      "width": 427,
-                      "height": 15,
-                      "customInputs": [],
-                      "customOutputs": [],
-                      "style": {
-                        "isStateStyle": false,
-                        "objID": "f390145a-1590-41ec-87cb-a071fbd4bc7d",
-                        "useStyle": "default",
-                        "conditionalStyles": [],
-                        "childStyles": []
-                      },
-                      "timeline": [],
-                      "eventHandlers": [],
-                      "leftUnit": "px",
-                      "topUnit": "px",
-                      "widthUnit": "content",
-                      "heightUnit": "content",
-                      "children": [],
-                      "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                      "hiddenFlagType": "literal",
-                      "clickableFlagType": "literal",
-                      "flagScrollbarMode": "",
-                      "flagScrollDirection": "",
-                      "scrollSnapX": "",
-                      "scrollSnapY": "",
-                      "checkedStateType": "literal",
-                      "disabledStateType": "literal",
-                      "states": "",
-                      "localStyles": {
-                        "objID": "a69240e6-7b35-4ea3-f9e7-53a96e08bbc1",
-                        "definition": {
-                          "MAIN": {
-                            "DEFAULT": {
-                              "text_color": "tx_topbar_sub",
-                              "text_font": "inter_r_12"
-                            }
-                          }
-                        }
-                      },
-                      "group": "",
-                      "groupIndex": 0,
-                      "text": "Safe to open chamber door  •  Heaters and fan are OFF  •  Batch #04 saved",
                       "textType": "literal",
                       "longMode": "WRAP",
                       "recolor": false,
@@ -20634,59 +20271,6 @@
                   "useStaticText": true
                 },
                 {
-                  "objID": "77a3f5f3-0f75-4382-8677-784190722377",
-                  "type": "LVGLLabelWidget",
-                  "left": 28,
-                  "top": 59,
-                  "width": 764,
-                  "height": 30,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "isStateStyle": false,
-                    "objID": "99dafd63-b22d-445a-db78-b1c42b530fd8",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "px",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "6d6f6ddc-4797-4558-ef2a-c7a9b3c6eec2",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "text_align": "CENTER",
-                          "text_color": "tx_topbar_sub",
-                          "text_font": "inter_r_12"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Your drying progress was saved safely.\nHeaters stay OFF until the 5-second safety check completes.",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
-                },
-                {
                   "objID": "24f54443-a05a-4819-e0fb-434e28d6b9af",
                   "type": "LVGLPanelWidget",
                   "left": 28,
@@ -22084,7 +21668,7 @@
                       "objID": "feef404e-bb91-4f84-8ec8-dc9cf047c343",
                       "type": "LVGLLabelWidget",
                       "left": 20,
-                      "top": 14,
+                      "top": 24,
                       "width": 252,
                       "height": 26,
                       "customInputs": [],
@@ -22127,58 +21711,6 @@
                       "group": "",
                       "groupIndex": 0,
                       "text": "SENSOR CHECK FAILED",
-                      "textType": "literal",
-                      "longMode": "WRAP",
-                      "recolor": false,
-                      "useStaticText": true
-                    },
-                    {
-                      "objID": "08378e87-c18c-4d78-a451-968709dee483",
-                      "type": "LVGLLabelWidget",
-                      "left": 20,
-                      "top": 45,
-                      "width": 424,
-                      "height": 15,
-                      "customInputs": [],
-                      "customOutputs": [],
-                      "style": {
-                        "isStateStyle": false,
-                        "objID": "cae29852-c61e-45f8-d1ec-9daf10a648e3",
-                        "useStyle": "default",
-                        "conditionalStyles": [],
-                        "childStyles": []
-                      },
-                      "timeline": [],
-                      "eventHandlers": [],
-                      "leftUnit": "px",
-                      "topUnit": "px",
-                      "widthUnit": "content",
-                      "heightUnit": "content",
-                      "children": [],
-                      "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                      "hiddenFlagType": "literal",
-                      "clickableFlagType": "literal",
-                      "flagScrollbarMode": "",
-                      "flagScrollDirection": "",
-                      "scrollSnapX": "",
-                      "scrollSnapY": "",
-                      "checkedStateType": "literal",
-                      "disabledStateType": "literal",
-                      "states": "",
-                      "localStyles": {
-                        "objID": "1d23d240-04e0-43c5-8873-60880aa92a30",
-                        "definition": {
-                          "MAIN": {
-                            "DEFAULT": {
-                              "text_color": "#F2D5D3",
-                              "text_font": "inter_r_12"
-                            }
-                          }
-                        }
-                      },
-                      "group": "",
-                      "groupIndex": 0,
-                      "text": "Heaters are kept OFF to protect beans. Check the flagged sensor and retry.",
                       "textType": "literal",
                       "longMode": "WRAP",
                       "recolor": false,
@@ -23959,7 +23491,7 @@
                   "objID": "b82dbb78-08ca-49b2-fe65-0f15ccac24f7",
                   "type": "LVGLLabelWidget",
                   "left": 0,
-                  "top": 70,
+                  "top": 76,
                   "width": 640,
                   "height": 26,
                   "customInputs": [],
@@ -24012,7 +23544,7 @@
                   "objID": "f923fae4-ea80-4a8c-c5ad-3c4742102cd4",
                   "type": "LVGLLabelWidget",
                   "left": 0,
-                  "top": 113,
+                  "top": 118,
                   "width": 640,
                   "height": 60,
                   "customInputs": [],
@@ -24026,6 +23558,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
+                  "identifier": "lbl_09_summary",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "px",
@@ -24055,7 +23588,7 @@
                   },
                   "group": "",
                   "groupIndex": 0,
-                  "text": "Batch #04 is on Day 4 (Bean Moisture: 24.5%).\nStopping early may leave beans sour or prone to mold.\n\nIf you stop now, the fan will cool the chamber before returning to Home.",
+                  "text": "Batch #04 • Day 4 • 24.5% Moisture",
                   "textType": "literal",
                   "longMode": "WRAP",
                   "recolor": false,
@@ -24065,7 +23598,7 @@
                   "objID": "5eea2d75-8dc7-4c3d-8dac-ecaf4c30fe93",
                   "type": "LVGLButtonWidget",
                   "left": 32,
-                  "top": 189,
+                  "top": 172,
                   "width": 300,
                   "height": 74,
                   "customInputs": [],
@@ -24126,14 +23659,14 @@
                               "align": "CENTER",
                               "text_align": "CENTER",
                               "text_color": "tx_inverse",
-                              "text_font": "inter_b_18"
+                              "text_font": "inter_b_22"
                             }
                           }
                         }
                       },
                       "group": "",
                       "groupIndex": 0,
-                      "text": "CANCEL\nKeep Drying",
+                      "text": "CANCEL",
                       "textType": "literal",
                       "longMode": "WRAP",
                       "recolor": false,
@@ -24169,7 +23702,7 @@
                   "objID": "67a843de-bbda-41de-e1c7-069fd864c851",
                   "type": "LVGLButtonWidget",
                   "left": 348,
-                  "top": 189,
+                  "top": 172,
                   "width": 260,
                   "height": 74,
                   "customInputs": [],
@@ -24230,14 +23763,14 @@
                               "align": "CENTER",
                               "text_align": "CENTER",
                               "text_color": "#F5F7FA",
-                              "text_font": "inter_b_18"
+                              "text_font": "inter_b_22"
                             }
                           }
                         }
                       },
                       "group": "",
                       "groupIndex": 0,
-                      "text": "YES, STOP\nCool Down Safely",
+                      "text": "YES, STOP",
                       "textType": "literal",
                       "longMode": "WRAP",
                       "recolor": false,
@@ -24957,7 +24490,7 @@
                       "objID": "51637d81-3b04-4fb5-d3d9-b51301c880d0",
                       "type": "LVGLLabelWidget",
                       "left": 0,
-                      "top": 47,
+                      "top": 44,
                       "width": 578,
                       "height": 20,
                       "customInputs": [],
@@ -24992,8 +24525,8 @@
                           "MAIN": {
                             "DEFAULT": {
                               "text_align": "CENTER",
-                              "text_color": "tx_primary",
-                              "text_font": "inter_b_16"
+                              "text_color": "#8E97A3",
+                              "text_font": "inter_r_12"
                             }
                           }
                         }
@@ -25010,7 +24543,7 @@
                       "objID": "efe20c0c-2093-455b-aaa3-c7cfff297229",
                       "type": "LVGLLabelWidget",
                       "left": 0,
-                      "top": 76,
+                      "top": 72,
                       "width": 578,
                       "height": 42,
                       "customInputs": [],
@@ -25047,7 +24580,7 @@
                             "DEFAULT": {
                               "text_align": "CENTER",
                               "text_color": "tx_primary",
-                              "text_font": "jbmono_b_56"
+                              "text_font": "jbmono_b_76"
                             }
                           }
                         }
@@ -25064,7 +24597,7 @@
                       "objID": "73438fa5-1e0f-4336-a251-2fc864ec7abc",
                       "type": "LVGLLabelWidget",
                       "left": 0,
-                      "top": 160,
+                      "top": 174,
                       "width": 578,
                       "height": 12,
                       "customInputs": [],
@@ -25117,7 +24650,7 @@
                       "objID": "8e35a6ec-f221-45c3-fc63-f1a58e69f0ed",
                       "type": "LVGLBarWidget",
                       "left": 24,
-                      "top": 183,
+                      "top": 202,
                       "width": 530,
                       "height": 14,
                       "customInputs": [],
@@ -25181,59 +24714,6 @@
                       "valueStartType": "literal",
                       "previewValueStart": "0",
                       "enableAnimation": false
-                    },
-                    {
-                      "objID": "f4dc431e-4f4d-4389-d8e8-8ca33657059e",
-                      "type": "LVGLLabelWidget",
-                      "left": 0,
-                      "top": 207,
-                      "width": 578,
-                      "height": 30,
-                      "customInputs": [],
-                      "customOutputs": [],
-                      "style": {
-                        "isStateStyle": false,
-                        "objID": "0beb165d-304d-4988-9432-7248771877f3",
-                        "useStyle": "default",
-                        "conditionalStyles": [],
-                        "childStyles": []
-                      },
-                      "timeline": [],
-                      "eventHandlers": [],
-                      "leftUnit": "px",
-                      "topUnit": "px",
-                      "widthUnit": "px",
-                      "heightUnit": "content",
-                      "children": [],
-                      "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                      "hiddenFlagType": "literal",
-                      "clickableFlagType": "literal",
-                      "flagScrollbarMode": "",
-                      "flagScrollDirection": "",
-                      "scrollSnapX": "",
-                      "scrollSnapY": "",
-                      "checkedStateType": "literal",
-                      "disabledStateType": "literal",
-                      "states": "",
-                      "localStyles": {
-                        "objID": "cbd0d7af-e5a9-4ce0-f8ba-e67a1181bb2b",
-                        "definition": {
-                          "MAIN": {
-                            "DEFAULT": {
-                              "text_align": "CENTER",
-                              "text_color": "tx_topbar_sub",
-                              "text_font": "inter_r_12"
-                            }
-                          }
-                        }
-                      },
-                      "group": "",
-                      "groupIndex": 0,
-                      "text": "Batch #04 stopped on Day 4 (24.5% moisture).\nHeaters are OFF. Fan cools safely before returning to Home.",
-                      "textType": "literal",
-                      "longMode": "WRAP",
-                      "recolor": false,
-                      "useStaticText": true
                     }
                   ],
                   "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
@@ -26358,6 +25838,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
+                  "identifier": "panel_09b_scale",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "px",
@@ -28696,58 +28177,6 @@
                   },
                   "group": "",
                   "groupIndex": 0
-                },
-                {
-                  "objID": "24e4679c-e8f3-432e-e7ed-94160b602a61",
-                  "type": "LVGLLabelWidget",
-                  "left": 12,
-                  "top": 472,
-                  "width": 175,
-                  "height": 30,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "isStateStyle": false,
-                    "objID": "845f1665-05f8-4d35-ae09-6738e9f9904d",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "content",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "612be9f4-f9b8-4080-eaa1-c7af91a2f202",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "text_color": "tx_dim",
-                          "text_font": "inter_r_12"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Saved inside machine memory\nWorks even without Wi-Fi",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
                 }
               ],
               "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
@@ -31395,58 +30824,6 @@
                   "useStaticText": true
                 },
                 {
-                  "objID": "45660e68-0758-443d-cd44-a1264cb0f234",
-                  "type": "LVGLLabelWidget",
-                  "left": 16,
-                  "top": 39,
-                  "width": 286,
-                  "height": 15,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "isStateStyle": false,
-                    "objID": "7aa6f864-3933-4668-a47a-7eb75887f865",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "content",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "a08c25c2-6f72-4373-8fba-557f287cbf76",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "text_color": "tx_muted",
-                          "text_font": "inter_r_12"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Drying temperature and timing are fully automatic.",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
-                },
-                {
                   "objID": "7f56eddb-2121-4b27-ccab-e57e192a175f",
                   "type": "LVGLPanelWidget",
                   "left": 16,
@@ -32613,7 +31990,7 @@
                       "objID": "d552803e-1624-4e57-8e27-a7c49c72620a",
                       "type": "LVGLLabelWidget",
                       "left": 14,
-                      "top": 41,
+                      "top": 46,
                       "width": 259,
                       "height": 30,
                       "customInputs": [],
@@ -32656,7 +32033,7 @@
                       },
                       "group": "",
                       "groupIndex": 0,
-                      "text": "DarianoFarm_WiFi  •  Synced 2s ago\nDrying runs automatically even without Wi-Fi.",
+                      "text": "DarianoFarm_WiFi • Synced 2s ago",
                       "textType": "literal",
                       "longMode": "WRAP",
                       "recolor": false,
@@ -33035,58 +32412,6 @@
                   "group": "",
                   "groupIndex": 0,
                   "text": "Technical Diagnostics (Read-Only)",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
-                },
-                {
-                  "objID": "3133a2e4-3a1c-4270-b559-aacf8feb15ec",
-                  "type": "LVGLLabelWidget",
-                  "left": 16,
-                  "top": 39,
-                  "width": 328,
-                  "height": 15,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "isStateStyle": false,
-                    "objID": "4491b2d4-b810-4e35-f701-263f126a132e",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "content",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "eb3bff67-99d8-45e9-83f7-502925b5d6f6",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "text_color": "tx_muted",
-                          "text_font": "inter_r_12"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Hardware telemetry for maintenance & thesis verification.",
                   "textType": "literal",
                   "longMode": "WRAP",
                   "recolor": false,
@@ -37005,58 +36330,6 @@
                   },
                   "group": "",
                   "groupIndex": 0
-                },
-                {
-                  "objID": "d0d75ef8-9c45-4202-88c4-c7452f7c2ed0",
-                  "type": "LVGLLabelWidget",
-                  "left": 16,
-                  "top": 485,
-                  "width": 352,
-                  "height": 15,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "isStateStyle": false,
-                    "objID": "0902db2d-4336-45e5-d090-2c6e6f836dba",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "content",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "a245a843-10c3-4424-a909-c52f371ff337",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "text_color": "tx_dim",
-                          "text_font": "inter_r_12"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Tap a network to connect. Drying works normally even offline.",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
                 }
               ],
               "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
@@ -37431,7 +36704,7 @@
                             "DEFAULT": {
                               "align": "CENTER",
                               "text_color": "tx_btn_light",
-                              "text_font": "inter_b_18"
+                              "text_font": "inter_b_20"
                             }
                           }
                         }
@@ -38110,58 +37383,6 @@
                   "longMode": "WRAP",
                   "recolor": false,
                   "useStaticText": true
-                },
-                {
-                  "objID": "29bdafb2-1719-4d47-d8ae-e06c46754c59",
-                  "type": "LVGLLabelWidget",
-                  "left": 16,
-                  "top": 245,
-                  "width": 309,
-                  "height": 15,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "isStateStyle": false,
-                    "objID": "1e35047a-fef2-483b-fd95-d06f6e407549",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "content",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "1cddaa55-0164-45e7-abfd-929673ad066b",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "text_color": "tx_dim",
-                          "text_font": "inter_r_12"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Share MAC address if your router uses device filtering.",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
                 }
               ],
               "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
@@ -38490,6 +37711,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
+                  "identifier": "lbl_12b_sec",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "px",
@@ -38639,6 +37861,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
+                  "identifier": "lbl_12b_hint",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "px",
@@ -39005,58 +38228,6 @@
                   },
                   "group": "",
                   "groupIndex": 0
-                },
-                {
-                  "objID": "f7b6752d-310d-4671-dbb5-7c11d3f70ce4",
-                  "type": "LVGLLabelWidget",
-                  "left": 22,
-                  "top": 134,
-                  "width": 294,
-                  "height": 15,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "isStateStyle": false,
-                    "objID": "f9e848e3-e751-4718-9ef0-3b544ba1e794",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "content",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "86c15e48-a86a-4cc3-e358-4362ebc72522",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "text_color": "tx_muted",
-                          "text_font": "inter_r_12"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Tap Show/Hide to check spelling before connecting.",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
                 }
               ],
               "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
@@ -39723,59 +38894,6 @@
                   },
                   "group": "",
                   "groupIndex": 0
-                },
-                {
-                  "objID": "8fee2e5a-6bfb-404e-d332-ddcdb0d4fb14",
-                  "type": "LVGLLabelWidget",
-                  "left": 40,
-                  "top": 412,
-                  "width": 380,
-                  "height": 30,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "isStateStyle": false,
-                    "objID": "8190ac6b-544a-40be-e485-00f295d898c7",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "px",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "28d7269a-8a67-4300-aa56-a60d97f6854c",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "text_align": "CENTER",
-                          "text_color": "tx_secondary",
-                          "text_font": "inter_r_12"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Opens Arawmatic App & pairs automatically.\nNo account or password needed.",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
                 }
               ],
               "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
@@ -40335,58 +39453,6 @@
                       "longMode": "WRAP",
                       "recolor": false,
                       "useStaticText": false
-                    },
-                    {
-                      "objID": "4d1ca1e2-5f97-4863-df89-be358e7d8d18",
-                      "type": "LVGLLabelWidget",
-                      "left": 18,
-                      "top": 54,
-                      "width": 428,
-                      "height": 15,
-                      "customInputs": [],
-                      "customOutputs": [],
-                      "style": {
-                        "isStateStyle": false,
-                        "objID": "91bf3fbb-ec28-4f8a-ad01-9f59c66911d9",
-                        "useStyle": "default",
-                        "conditionalStyles": [],
-                        "childStyles": []
-                      },
-                      "timeline": [],
-                      "eventHandlers": [],
-                      "leftUnit": "px",
-                      "topUnit": "px",
-                      "widthUnit": "px",
-                      "heightUnit": "content",
-                      "children": [],
-                      "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                      "hiddenFlagType": "literal",
-                      "clickableFlagType": "literal",
-                      "flagScrollbarMode": "",
-                      "flagScrollDirection": "",
-                      "scrollSnapX": "",
-                      "scrollSnapY": "",
-                      "checkedStateType": "literal",
-                      "disabledStateType": "literal",
-                      "states": "",
-                      "localStyles": {
-                        "objID": "e1fed554-8dc4-4ed1-bad8-9beb41bfc853",
-                        "definition": {
-                          "MAIN": {
-                            "DEFAULT": {
-                              "text_color": "tx_muted",
-                              "text_font": "inter_r_12"
-                            }
-                          }
-                        }
-                      },
-                      "group": "",
-                      "groupIndex": 0,
-                      "text": "Drying runs automatically even without Wi-Fi.",
-                      "textType": "literal",
-                      "longMode": "WRAP",
-                      "recolor": false,
-                      "useStaticText": true
                     },
                     {
                       "objID": "1f66f373-7bb6-442e-ffba-38535900245b",
@@ -41221,6 +40287,68 @@
         "symbols": ""
       },
       "embeddedFontFileIndex": 8
+    },
+    {
+      "objID": "036e7d7c-8ce8-4e65-ec23-64542b9fc1a3",
+      "name": "jbmono_b_76",
+      "renderingEngine": "LVGL",
+      "source": {
+        "objID": "f158b5ec-8305-46ba-d315-6188f724bd9f",
+        "filePath": "assets\\fonts\\JetBrainsMono-Bold.ttf",
+        "size": 76
+      },
+      "bpp": 4,
+      "threshold": 128,
+      "height": 58,
+      "ascent": 57,
+      "descent": 1,
+      "glyphs": [],
+      "lvglRanges": "0x20,0x30-0x3A",
+      "lvglSymbols": "",
+      "lvglAdditionalSources": [],
+      "lvglGlyphs": {
+        "encodings": [
+          {
+            "from": 32,
+            "to": 32
+          },
+          {
+            "from": 48,
+            "to": 58
+          }
+        ],
+        "symbols": ""
+      },
+      "embeddedFontFileIndex": 8
+    },
+    {
+      "objID": "2ca331a7-fc0a-40ce-aef9-a2ff81a25445",
+      "name": "inter_b_20",
+      "renderingEngine": "LVGL",
+      "source": {
+        "objID": "e8867530-616f-42a2-8e1a-f37423659950",
+        "filePath": "assets\\fonts\\Inter-Bold.ttf",
+        "size": 20
+      },
+      "bpp": 4,
+      "threshold": 128,
+      "height": 24,
+      "ascent": 19,
+      "descent": 5,
+      "glyphs": [],
+      "lvglRanges": "0x20-0x7E",
+      "lvglSymbols": "",
+      "lvglAdditionalSources": [],
+      "lvglGlyphs": {
+        "encodings": [
+          {
+            "from": 32,
+            "to": 126
+          }
+        ],
+        "symbols": ""
+      },
+      "embeddedFontFileIndex": 2
     }
   ],
   "bitmaps": [

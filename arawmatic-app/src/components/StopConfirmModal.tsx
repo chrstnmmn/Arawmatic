@@ -6,9 +6,9 @@ interface StopConfirmModalProps {
   title: string;
   body: string;
   cancelLabel: string;
-  cancelSub: string;
+  cancelSub?: string;
   confirmLabel: string;
-  confirmSub: string;
+  confirmSub?: string;
   busy?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -52,14 +52,14 @@ export function StopConfirmModal({
           <ActionButton
             variant="light"
             title={cancelLabel}
-            subtitle={cancelSub}
+            {...(cancelSub ? { subtitle: cancelSub } : {})}
             disabled={busy}
             onClick={onCancel}
           />
           <ActionButton
             variant="danger"
             title={confirmLabel}
-            subtitle={confirmSub}
+            {...(confirmSub ? { subtitle: confirmSub } : {})}
             disabled={busy}
             onClick={onConfirm}
           />

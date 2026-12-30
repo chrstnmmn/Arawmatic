@@ -286,7 +286,6 @@ export function SettingsScreen({
       <section className="panel">
         <div>
           <h2 className="section-title">{s.settingsLangTitle}</h2>
-          <p className="small-dim">{s.settingsLangSub}</p>
         </div>
         <OnOffPair<AppLanguage>
           value={language}
@@ -304,7 +303,7 @@ export function SettingsScreen({
           <div className="phase-header-text">
             <h2 className="section-title">{s.settingsUnitTitle}</h2>
             <p className="small-dim">
-              {state.unitName} — {state.farmName}
+              {state.unitName} • {state.farmName}
             </p>
           </div>
           <QrIcon size={22} color="var(--tx-secondary)" />

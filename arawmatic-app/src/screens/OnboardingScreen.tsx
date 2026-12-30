@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AppLanguage } from "../../shared/types";
 import { ActionButton } from "../components/ActionButton";
-import { QrIcon, ShareIcon, SunIcon } from "../components/BareIcons";
+import { QrIcon, ShareIcon } from "../components/BareIcons";
 import { OnOffPair } from "../components/OnOffPair";
 import { QrScannerModal } from "../components/QrScannerModal";
 import { t } from "../i18n/strings";
@@ -88,14 +88,10 @@ export function OnboardingScreen({
   return (
     <main className="app-main app-main--no-nav" style={{ justifyContent: "center" }}>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "12px 0 6px" }}>
-        <SunIcon size={40} className="icon-breathe icon-breathe--amber" />
         <span className="phase-eyebrow">{s.pairEyebrow}</span>
         <h1 className="phase-title" style={{ textAlign: "center", fontSize: 24 }}>
           {s.pairTitle}
         </h1>
-        <p className="muted-text" style={{ textAlign: "center", maxWidth: 320 }}>
-          {s.pairSub}
-        </p>
       </div>
 
       <div className="panel">
@@ -111,7 +107,6 @@ export function OnboardingScreen({
         <ActionButton
           variant="light"
           title={s.scanQrBtn}
-          subtitle={s.scanQrBtnSub}
           disabled={busy}
           onClick={() => setScannerOpen(true)}
         />
@@ -152,7 +147,6 @@ export function OnboardingScreen({
             type="submit"
             variant="amber"
             title={busy ? "..." : s.pairBtn}
-            subtitle={s.pairBtnSub}
             disabled={busy || !token.trim()}
           />
         </form>

@@ -43,10 +43,11 @@ static int64_t s_preflight_last_us = 0;
 #define STOP_BTN_H      64
 
 typedef struct {
-    lv_obj_t *btn;
-    lv_obj_t *base_lbl;   /* objects.lbl_0X_stop_text */
-    lv_obj_t *fill_mask;  /* clipped #ECEFF4 overlay (width 0..374) */
-    lv_obj_t *dark_lbl;   /* #0B0D10 label inside fill_mask */
+    lv_obj_t   *btn;
+    lv_obj_t   *base_lbl;   /* objects.lbl_0X_stop_text */
+    lv_obj_t   *fill_mask;  /* clipped #ECEFF4 overlay (width 0..374) */
+    lv_obj_t   *dark_lbl;   /* #0B0D10 label inside fill_mask */
+    const char *idle_text;
 } stop_hold_ui_t;
 
 static stop_hold_ui_t s_stop_uis[STOP_BTN_COUNT];
@@ -355,12 +356,13 @@ static void update_demo_button_visual(bool enabled)
     }
 }
 
-static void init_stop_hold_ui(stop_hold_ui_t *ui, lv_obj_t *btn, lv_obj_t *base_lbl)
+static void init_stop_hold_ui(stop_hold_ui_t *ui, lv_obj_t *btn, lv_obj_t *base_lbl, const char *idle_text)
 {
     ui->btn = btn;
     ui->base_lbl = base_lbl;
     ui->fill_mask = NULL;
     ui->dark_lbl = NULL;
+    ui->idle_text = idle_text;
     if (btn == NULL) {
         return;
     }
@@ -404,9 +406,9 @@ static void init_stop_hold_ui(stop_hold_ui_t *ui, lv_obj_t *btn, lv_obj_t *base_
     lv_obj_set_style_img_recolor_opa(dark_icon, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_t *dark_lbl = lv_label_create(dark_row);
-    lv_obj_set_style_text_font(dark_lbl, &ui_font_inter_b_18, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(dark_lbl, &ui_font_inter_b_20, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_color(dark_lbl, lv_color_hex(0x0B0D10), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_label_set_text(dark_lbl, "HOLD 3s TO STOP DRYING");
+    lv_label_set_text(dark_lbl, idle_text ? idle_text : "HOLD TO STOP DRYING");
 
     lv_obj_add_flag(mask, LV_OBJ_FLAG_HIDDEN);
 
@@ -430,7 +432,7 @@ static void reset_stop_hold_ui(stop_hold_ui_t *ui)
         lv_obj_set_width(ui->fill_mask, 0);
         lv_obj_add_flag(ui->fill_mask, LV_OBJ_FLAG_HIDDEN);
     }
-    set_stop_hold_labels(ui, "HOLD 3s TO STOP DRYING");
+    set_stop_hold_labels(ui, ui->idle_text ? ui->idle_text : "HOLD TO STOP DRYING");
 }
 
 static void update_preflight_step_visuals(uint8_t done_count)
@@ -487,16 +489,27 @@ static void start_preflight(void)
     nav_to(SCREEN_ID_P2_02_PREFLIGHT);
 }
 
-static void setup_thermal_scale_widget(lv_obj_t *lbl45,
-                                       lv_obj_t *segs[6],
-                                       lv_obj_t *red_line,
-                                       lv_obj_t *lbl40,
-                                       lv_obj_t *lbl20,
+static void setup_thermal_scale_widget(lv_obj_t *scale_box,
                                        bool standby,
                                        thermal_meter_ui_t *out_meter)
 {
-    lv_obj_t *scale_box = (red_line != NULL) ? lv_obj_get_parent(red_line) : NULL;
-    if (scale_box == NULL) {
+    if (scale_box == NULL || lv_obj_get_child_cnt(scale_box) < 10) {
+        return;
+    }
+
+    lv_obj_t *lbl45 = lv_obj_get_child(scale_box, 0);
+    lv_obj_t *segs[6] = {
+        lv_obj_get_child(scale_box, 1),
+        lv_obj_get_child(scale_box, 2),
+        lv_obj_get_child(scale_box, 3),
+        lv_obj_get_child(scale_box, 4),
+        lv_obj_get_child(scale_box, 5),
+        lv_obj_get_child(scale_box, 6),
+    };
+    lv_obj_t *red_line = lv_obj_get_child(scale_box, 7);
+    lv_obj_t *lbl40 = lv_obj_get_child(scale_box, 8);
+    lv_obj_t *lbl20 = lv_obj_get_child(scale_box, 9);
+    if (red_line == NULL) {
         return;
     }
 
@@ -1319,19 +1332,13 @@ static void refresh_wifi_status_ui(const app_state_t *st)
     char buf[128];
     if (objects.lbl_11_wifi_info != NULL) {
         if (st->wifi_state == APP_WIFI_CONNECTED) {
-            snprintf(buf, sizeof(buf),
-                     "%s  \xe2\x80\xa2  %s\nDrying runs automatically even without Wi-Fi.",
-                     st->wifi_ssid, st->ip_addr);
+            snprintf(buf, sizeof(buf), "%s  \xe2\x80\xa2  %s", st->wifi_ssid, st->ip_addr);
         } else if (st->wifi_state == APP_WIFI_CONNECTING) {
-            snprintf(buf, sizeof(buf),
-                     "Connecting to %s...\nDrying runs automatically even without Wi-Fi.",
-                     st->wifi_ssid);
+            snprintf(buf, sizeof(buf), "Connecting to %s...", st->wifi_ssid);
         } else if (st->wifi_state == APP_WIFI_FAILED) {
-            snprintf(buf, sizeof(buf),
-                     "Connection failed\nDrying runs automatically even without Wi-Fi.");
+            snprintf(buf, sizeof(buf), "Connection failed");
         } else {
-            snprintf(buf, sizeof(buf),
-                     "Not connected\nDrying runs automatically even without Wi-Fi.");
+            snprintf(buf, sizeof(buf), "Not connected");
         }
         set_label_if_changed(objects.lbl_11_wifi_info, buf);
     }
@@ -1627,26 +1634,20 @@ static void on_wifi_net_click(lv_event_t *e)
         snprintf(buf, sizeof(buf), "Connect to %s", s_selected_ssid);
         lv_label_set_text(objects.lbl_12b_title, buf);
     }
-    lv_obj_t *lbl_12b_sec = (objects.panel_12b_topbar != NULL)
-                                ? lv_obj_get_child(objects.panel_12b_topbar, 2)
-                                : NULL;
-    lv_obj_t *lbl_12b_hint = (objects.panel_12b_input != NULL)
-                                 ? lv_obj_get_child(objects.panel_12b_input, 1)
-                                 : NULL;
-    if (lbl_12b_sec) {
+    if (objects.lbl_12b_sec) {
         snprintf(buf, sizeof(buf), "2.4 GHz \xe2\x80\xa2 %s",
                  wifi_manager_sec_display(s_selected_sec));
-        lv_label_set_text(lbl_12b_sec, buf);
+        lv_label_set_text(objects.lbl_12b_sec, buf);
     }
     if (objects.lbl_12b_prompt) {
         snprintf(buf, sizeof(buf), "Enter Password for %s", s_selected_ssid);
         lv_label_set_text(objects.lbl_12b_prompt, buf);
     }
-    if (lbl_12b_hint) {
-        lv_label_set_text(lbl_12b_hint, (s_selected_sec == WIFI_SEC_WEP)
+    if (objects.lbl_12b_hint) {
+        lv_label_set_text(objects.lbl_12b_hint, (s_selected_sec == WIFI_SEC_WEP)
                                             ? "Min. 5 characters"
                                             : "Min. 8 characters");
-        lv_obj_set_style_text_color(lbl_12b_hint,
+        lv_obj_set_style_text_color(objects.lbl_12b_hint,
                                     lv_color_hex(theme_colors[active_theme_index][19]),
                                     LV_PART_MAIN | LV_STATE_DEFAULT);
     }
@@ -1688,22 +1689,19 @@ static void on_wifi_pwd_connect(lv_event_t *e)
     const char *pwd = lv_textarea_get_text(objects.ta_12b_password);
     size_t pwd_len = (pwd != NULL) ? strlen(pwd) : 0;
 
-    lv_obj_t *lbl_12b_hint = (objects.panel_12b_input != NULL)
-                                 ? lv_obj_get_child(objects.panel_12b_input, 1)
-                                 : NULL;
     if (s_selected_sec >= WIFI_SEC_WPA && pwd_len < 8) {
-        if (lbl_12b_hint) {
-            lv_label_set_text(lbl_12b_hint, "Need 8+ characters");
-            lv_obj_set_style_text_color(lbl_12b_hint,
+        if (objects.lbl_12b_hint) {
+            lv_label_set_text(objects.lbl_12b_hint, "Need 8+ characters");
+            lv_obj_set_style_text_color(objects.lbl_12b_hint,
                                         lv_color_hex(theme_colors[active_theme_index][29]),
                                         LV_PART_MAIN | LV_STATE_DEFAULT);
         }
         return;
     }
     if (s_selected_sec == WIFI_SEC_WEP && pwd_len < 5) {
-        if (lbl_12b_hint) {
-            lv_label_set_text(lbl_12b_hint, "Need 5+ characters");
-            lv_obj_set_style_text_color(lbl_12b_hint,
+        if (objects.lbl_12b_hint) {
+            lv_label_set_text(objects.lbl_12b_hint, "Need 5+ characters");
+            lv_obj_set_style_text_color(objects.lbl_12b_hint,
                                         lv_color_hex(theme_colors[active_theme_index][29]),
                                         LV_PART_MAIN | LV_STATE_DEFAULT);
         }
@@ -1747,10 +1745,10 @@ static void bind_click(lv_obj_t *obj, lv_event_cb_t cb, void *user_data)
     }
 }
 
-static void bind_stop_btn(int idx, lv_obj_t *btn, lv_obj_t *base_lbl)
+static void bind_stop_btn(int idx, lv_obj_t *btn, lv_obj_t *base_lbl, const char *idle_text)
 {
     if (btn != NULL && idx >= 0 && idx < STOP_BTN_COUNT) {
-        init_stop_hold_ui(&s_stop_uis[idx], btn, base_lbl);
+        init_stop_hold_ui(&s_stop_uis[idx], btn, base_lbl, idle_text);
         void *ud = (void *)(intptr_t)idx;
         lv_obj_add_event_cb(btn, on_stop_btn_event, LV_EVENT_PRESSED, ud);
         lv_obj_add_event_cb(btn, on_stop_btn_event, LV_EVENT_RELEASED, ud);
@@ -1808,14 +1806,7 @@ esp_err_t ui_controller_init(void)
         lv_label_set_text_static(objects.lbl_01_t_max, "-- \xc2\xb0""C");
         lv_obj_set_style_text_color(objects.lbl_01_t_max, lv_color_hex(0x8B94A5), LV_PART_MAIN | LV_STATE_DEFAULT);
     }
-    {
-        lv_obj_t *segs_01[6] = {
-            objects.obj13, objects.obj14, objects.obj15,
-            objects.obj16, objects.obj17, objects.obj18
-        };
-        setup_thermal_scale_widget(objects.obj12, segs_01, objects.obj19,
-                                   objects.obj20, objects.obj21, true, NULL);
-    }
+    setup_thermal_scale_widget(objects.panel_01_scale, true, NULL);
 
     /* 02 Pre-Flight */
     bind_click(objects.btn_02_cancel, on_preflight_cancel, NULL);
@@ -1823,41 +1814,20 @@ esp_err_t ui_controller_init(void)
     /* 03 Sun-Baking */
     bind_click(objects.btn_03_history, on_open_history, NULL);
     bind_click(objects.btn_03_settings, on_open_settings, NULL);
-    bind_stop_btn(0, objects.btn_03_stop, objects.lbl_03_stop_text);
-    {
-        lv_obj_t *segs_03[6] = {
-            objects.obj50, objects.obj51, objects.obj52,
-            objects.obj53, objects.obj54, objects.obj55
-        };
-        setup_thermal_scale_widget(objects.obj49, segs_03, objects.obj56,
-                                   objects.obj57, objects.obj58, false, &s_thermal_meters[0]);
-    }
+    bind_stop_btn(0, objects.btn_03_stop, objects.lbl_03_stop_text, "HOLD TO STOP DRYING");
+    setup_thermal_scale_widget(objects.panel_03_scale, false, &s_thermal_meters[0]);
 
     /* 04 Cloud-Rest */
     bind_click(objects.btn_04_history, on_open_history, NULL);
     bind_click(objects.btn_04_settings, on_open_settings, NULL);
-    bind_stop_btn(1, objects.btn_04_stop, objects.lbl_04_stop_text);
-    {
-        lv_obj_t *segs_04[6] = {
-            objects.obj78, objects.obj79, objects.obj80,
-            objects.obj81, objects.obj82, objects.obj83
-        };
-        setup_thermal_scale_widget(objects.obj77, segs_04, objects.obj84,
-                                   objects.obj85, objects.obj86, false, &s_thermal_meters[1]);
-    }
+    bind_stop_btn(1, objects.btn_04_stop, objects.lbl_04_stop_text, "HOLD TO STOP DRYING");
+    setup_thermal_scale_widget(objects.panel_04_scale, false, &s_thermal_meters[1]);
 
     /* 05 Aeration */
     bind_click(objects.btn_05_history, on_open_history, NULL);
     bind_click(objects.btn_05_settings, on_open_settings, NULL);
-    bind_stop_btn(2, objects.btn_05_stop, objects.lbl_05_stop_text);
-    {
-        lv_obj_t *segs_05[6] = {
-            objects.obj102, objects.obj103, objects.obj104,
-            objects.obj105, objects.obj106, objects.obj107
-        };
-        setup_thermal_scale_widget(objects.obj101, segs_05, objects.obj108,
-                                   objects.obj109, objects.obj110, false, &s_thermal_meters[2]);
-    }
+    bind_stop_btn(2, objects.btn_05_stop, objects.lbl_05_stop_text, "HOLD TO STOP COOLING");
+    setup_thermal_scale_widget(objects.panel_05_scale, false, &s_thermal_meters[2]);
 
     /* 09 Stop Modal & 09b Cooldown */
     bind_click(objects.btn_09_cancel, on_modal_cancel, NULL);
@@ -1865,14 +1835,7 @@ esp_err_t ui_controller_init(void)
     bind_click(objects.btn_09b_history, on_open_history, NULL);
     bind_click(objects.btn_09b_settings, on_open_settings, NULL);
     bind_click(objects.btn_09b_home, on_go_home_idle, NULL);
-    {
-        lv_obj_t *segs_09b[6] = {
-            objects.obj169, objects.obj170, objects.obj171,
-            objects.obj172, objects.obj173, objects.obj174
-        };
-        setup_thermal_scale_widget(objects.obj168, segs_09b, objects.obj175,
-                                   objects.obj176, objects.obj177, false, &s_thermal_meters[3]);
-    }
+    setup_thermal_scale_widget(objects.panel_09b_scale, false, &s_thermal_meters[3]);
 
     /* 06 Complete */
     bind_click(objects.btn_06_history, on_open_history, NULL);
@@ -2062,6 +2025,16 @@ void ui_controller_tick(void)
             s_stop_held_idx = -1;
             s_stop_last_sec = -1;
             s_modal_return_screen = s_active_screen;
+            if (objects.lbl_09_summary != NULL) {
+                app_state_t mst;
+                app_state_get(&mst);
+                uint32_t bid = (mst.telemetry.batch_id > 0) ? (uint32_t)mst.telemetry.batch_id : 4U;
+                uint32_t days = mst.telemetry.elapsed_sec / 86400U;
+                char sbuf[64];
+                snprintf(sbuf, sizeof(sbuf), "Batch #%02u \xe2\x80\xa2 Day %u \xe2\x80\xa2 %.1f%% Moisture",
+                         (unsigned)bid, (unsigned)days, (double)mst.telemetry.moisture_pct);
+                set_label_if_changed(objects.lbl_09_summary, sbuf);
+            }
             nav_to(SCREEN_ID_P2_09_STOP_MODAL);
             reset_stop_hold_ui(ui);
         } else {

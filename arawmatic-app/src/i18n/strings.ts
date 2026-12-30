@@ -36,13 +36,10 @@ export const STRINGS = {
     // Onboarding (M01)
     pairEyebrow: "First-Time Setup",
     pairTitle: "Connect to Arawmatic #01",
-    pairSub: "Dariano Cacao Farm — enter the pairing code from the QR sticker or magic link.",
     pairTokenLabel: "Pairing Token",
     pairTokenPlaceholder: "e.g. ARW-XXXXXXXXXXXX",
     pairBtn: "PAIR DRYER",
-    pairBtnSub: "No account or password needed",
     scanQrBtn: "SCAN QR CODE",
-    scanQrBtnSub: "Point camera at the 7\" dryer screen",
     scanQrTitle: "Scan Dryer QR",
     scanQrHint: "Line up the QR code on Settings → Pair Phone (QR).",
     scanQrDenied: "Camera permission was blocked. Allow camera access or type the code manually.",
@@ -51,12 +48,9 @@ export const STRINGS = {
     pairInvalid: "That pairing code did not match. Please double-check the dryer sticker.",
     pairError: "Could not reach the dryer server. Check your internet and try again.",
     installTitle: "Install on Home Screen",
-    installIosStep:
-      "On iPhone/iPad (Safari 16.4+): tap Share, then Add to Home Screen so push alerts work.",
-    installAndroidStep:
-      "On Android (Chrome): tap Install App below to add Arawmatic to your phone.",
-    installAndroidMenuStep:
-      "On Android (Chrome): open the browser menu (⋮), then tap Install app or Add to Home screen.",
+    installIosStep: "Safari: Share → Add to Home Screen",
+    installAndroidStep: "Chrome: Tap Install App below",
+    installAndroidMenuStep: "Chrome: Menu (⋮) → Install app",
     installBtn: "INSTALL APP",
     installDone: "Already installed as a Home Screen app.",
     continueBtn: "OPEN DASHBOARD",
@@ -64,32 +58,27 @@ export const STRINGS = {
     // Modes
     modeIdleEyebrow: "Standby",
     modeIdleTitle: "Ready to Dry",
-    modeIdleSub: "Tray is cool and sensors are standing by for the next cacao batch.",
     modePreflightEyebrow: "Pre-Flight Check",
     modePreflightTitle: "Checking Sensors",
-    modePreflightSub: "Verifying sensors and airflow before turning on UV and heater.",
     modeSunEyebrow: "Active Cycle",
     modeSunTitle: "Sun-Baking",
-    modeSunSub: "UV and gentle heater drying beans toward 7.0% target moisture.",
+    modeSunSub: "UV lamp active • Target below 40°C",
     modeCloudEyebrow: "Safety Pause",
     modeCloudTitle: "Cloud Rest",
-    modeCloudSubHot: "Hotspot above 40°C detected. Heater and UV paused while fan cools tray.",
-    modeCloudSubNorm: "Letting beans rest briefly to keep drying even and protect flavor.",
+    modeCloudSubHot: "UV paused • Cooling bean bed",
+    modeCloudSubNorm: "UV paused • Cooling bean bed",
     modeAerationEyebrow: "Final Stage",
     modeAerationTitle: "Aeration",
-    modeAerationSub: "Gentle fan airflow equalizing moisture before finishing.",
     modeCompleteEyebrow: "Finished",
     modeCompleteTitle: "Drying Complete",
-    modeCompleteSub: "Target moisture reached. Beans are ready to unload from the tray.",
     modeFaultEyebrow: "Safety Lock",
     modeFaultTitle: "Fault Detected",
-    modeFaultSub: "Heater and UV are locked off until the failed check passes again.",
     modeCooldownEyebrow: "Manual Stop",
     modeCooldownTitle: "Cooling Down",
-    modeCooldownSub: "Fan is running to safely cool the tray after stopping the batch.",
     modeRecoveryEyebrow: "Power Restored",
     modeRecoveryTitle: "Blackout Recovery",
-    modeRecoverySub: "Power returned during an active batch. Choose how to continue safely.",
+    aerationTimerEyebrow: "COOLING BEANS • DO NOT OPEN DOOR",
+    cooldownTimerEyebrow: "STOPPED EARLY — COOLING CHAMBER",
 
     // Metrics
     metricMoisture: "Moisture",
@@ -112,7 +101,6 @@ export const STRINGS = {
     thermalStripView: "View",
     preflightProgress: (done: number) =>
       `${done} of 5 checked  •  00:0${done} / 00:05`,
-    preflightNote: "Drying starts automatically once all checks pass.",
     preflightCancel: "CANCEL",
     preflightChecking: "CHECKING...",
     preflightWaiting: "WAITING",
@@ -140,40 +128,31 @@ export const STRINGS = {
 
     // Buttons & Hold-to-Stop
     startBtn: "START DRYING",
-    startBtnSub: "Runs 5-second safety check",
     viewHistoryBtn: "VIEW BATCH HISTORY",
     openThermalBtn: "OPEN THERMAL MAP",
-    holdStopBtn: "HOLD 3s TO STOP DRYING",
-    holdStopSub: "No PIN required — release to cancel",
+    holdStopBtn: "HOLD TO STOP DRYING",
+    holdStopCoolingBtn: "HOLD TO STOP COOLING",
     holdingCount: (sec: number) => `HOLDING... ${sec}s`,
     holdingStopping: "STOPPING...",
-    holdPromptSub: "Keep holding until bar fills",
-    doneBtn: "DONE — BACK TO READY",
-    doneBtnSub: "Prepares dryer for next batch",
-    retryCheckBtn: "RETRY SAFETY CHECK",
-    retryCheckSub: "Re-tests all sensors",
+    doneBtn: "DONE",
+    backHomeBtn: "BACK TO HOME",
+    retryCheckBtn: "RETRY 5s CHECK",
     resumeBtn: "RESUME DRYING",
-    resumeBtnSub: "Continues previous batch",
     discardBtn: "DISCARD & RESET",
-    discardBtnSub: "Clears paused batch",
     commandQueued: "Command sent to dryer — waiting for confirmation.",
 
     // Stop Confirm Modal (M12 — NO PIN!)
-    stopModalTitle: "Stop this batch now?",
-    stopModalBody:
-      "The heater and UV lamp will turn off right away. The cooling fan will keep running until the tray is safe to touch.",
+    stopModalTitle: "STOP DRYING THIS BATCH?",
+    stopModalBody: (batchLabel: string, days: number, moisturePct: number) =>
+      `${batchLabel} • Day ${days} • ${moisturePct.toFixed(1)}% Moisture`,
     stopModalCancel: "CANCEL",
-    stopModalCancelSub: "Keep Drying",
     stopModalConfirm: "YES, STOP",
-    stopModalConfirmSub: "Cool Down Safely",
 
     // Offline / Dryer Is Off (M09b)
     offlineTitle: "Dryer Offline — Controls Locked",
     offlineBody: (sec: number) =>
       `Last update ${sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m`} ago. Drying continues locally on the unit if power is on.`,
     offlineHmiTitle: "The Dryer Is Off",
-    offlineHmiSub:
-      "Arawmatic #01 is currently turned off or unplugged. Check the power switch or farm Wi-Fi. The app will reconnect automatically once it turns back on.",
     offlineNoHeartbeat: (ago: string) => `No signal • Last seen ${ago}`,
     offlineLastKnown: (ago: string) => `LAST KNOWN STATE (${ago})`,
     offlineConnLabel: "Dryer Status",
@@ -188,8 +167,8 @@ export const STRINGS = {
 
     // Thermal Screen (M06)
     thermalTitle: "Thermal Map",
-    thermalSub: "Live 32×24 tray surface view (tap anywhere to inspect).",
-    thermalStandbySub: "Camera in standby — starts when drying begins.",
+    thermalSub: "Live 32×24 • Tap to inspect",
+    thermalStandbySub: "Standby",
     thermalStandbyTitle: "Standby",
     thermalStandbyHint: "Starts when drying begins",
     thermalMeterLabel: "Peak Tray Temp",
@@ -226,7 +205,7 @@ export const STRINGS = {
     // Settings Screen (M08)
     settingsTitle: "Settings",
     settingsPushTitle: "Push Alerts",
-    settingsPushSub: "Instant alerts for hotspots, faults & finish.",
+    settingsPushSub: "Lock Screen hotspot, fault & done",
     settingsPushTest: "SEND TEST ALERT",
     settingsPushEnableThisPhone: "ENABLE ON THIS PHONE",
     settingsPushEnabledMsg: "Push alerts enabled on this phone.",
@@ -244,7 +223,6 @@ export const STRINGS = {
     settingsPushIosHint:
       "Tip: On iPhone, add Arawmatic to your Home Screen first so Web Push works.",
     settingsLangTitle: "Language",
-    settingsLangSub: "Switches labels across the app and new alerts.",
     settingsLangEn: "ENGLISH",
     settingsLangTl: "TAGALOG-ENGLISH",
     settingsUnitTitle: "Paired Unit",
@@ -255,7 +233,7 @@ export const STRINGS = {
 
     // Service / Defense Demo Mode
     demoCardTitle: "Service / Defense Demo Mode",
-    demoCardSubLocked: "PIN locked — test every screen state without waiting hours.",
+    demoCardSubLocked: "Simulate hotspot & faults • PIN Locked",
     demoCardSubActive: "Active — synced live across the 7\" HMI, database & alerts.",
     demoExplainItems: [
       "Speeds up drying clock (1s = 30m) and auto-runs hotspot Cloud Rest.",
@@ -315,13 +293,10 @@ export const STRINGS = {
     // Onboarding (M01)
     pairEyebrow: "Unang Setup",
     pairTitle: "Ikonekta sa Arawmatic #01",
-    pairSub: "Dariano Cacao Farm — ilagay ang pairing code mula sa QR sticker o magic link.",
     pairTokenLabel: "Pairing Token",
     pairTokenPlaceholder: "hal. ARW-XXXXXXXXXXXX",
     pairBtn: "I-PAIR ANG DRYER",
-    pairBtnSub: "Walang kailangang account o password",
     scanQrBtn: "I-SCAN ANG QR CODE",
-    scanQrBtnSub: "Itutok ang camera sa 7\" screen ng dryer",
     scanQrTitle: "I-scan ang QR ng Dryer",
     scanQrHint: "Itapat sa QR code sa Settings → Pair Phone (QR).",
     scanQrDenied: "Hindi pinayagan ang camera. I-allow ito o i-type na lang ang code.",
@@ -330,12 +305,9 @@ export const STRINGS = {
     pairInvalid: "Mali ang pairing code. Pakisuri muli ang sticker sa dryer.",
     pairError: "Hindi maabot ang server. I-check ang internet at subukan ulit.",
     installTitle: "I-install sa Home Screen",
-    installIosStep:
-      "Sa iPhone/iPad (Safari 16.4+): pindutin ang Share, tapos Add to Home Screen para gumana ang alert.",
-    installAndroidStep:
-      "Sa Android (Chrome): pindutin ang Install App sa ibaba para ilagay sa phone.",
-    installAndroidMenuStep:
-      "Sa Android (Chrome): buksan ang menu (⋮), tapos pindutin ang Install app o Add to Home screen.",
+    installIosStep: "Safari: Share → Add to Home Screen",
+    installAndroidStep: "Chrome: Pindutin ang Install App",
+    installAndroidMenuStep: "Chrome: Menu (⋮) → Install app",
     installBtn: "I-INSTALL ANG APP",
     installDone: "Naka-install na bilang Home Screen app.",
     continueBtn: "BUKSAN ANG DASHBOARD",
@@ -343,32 +315,27 @@ export const STRINGS = {
     // Modes
     modeIdleEyebrow: "Standby",
     modeIdleTitle: "Handa nang Magpatuyo",
-    modeIdleSub: "Malamig ang tray at handa ang mga sensor para sa susunod na batch.",
     modePreflightEyebrow: "Pre-Flight Check",
     modePreflightTitle: "Tinitingnan ang Sensors",
-    modePreflightSub: "Sinisigurado ang airflow at sensors bago buksan ang UV at heater.",
     modeSunEyebrow: "Aktibong Batch",
     modeSunTitle: "Sun-Baking",
-    modeSunSub: "Pinapatuyo ng UV at banayad na heater papuntang 7.0% moisture.",
+    modeSunSub: "Naka-on ang UV • Limit 40°C",
     modeCloudEyebrow: "Safety Pause",
     modeCloudTitle: "Cloud Rest",
-    modeCloudSubHot: "May hotspot na lampas 40°C. Naka-pause ang heater habang nagpapalamig ang fan.",
-    modeCloudSubNorm: "Pinagpapahinga sandali ang cacao para pantay ang pagkatuyo.",
+    modeCloudSubHot: "Naka-pause ang UV • Nagpapalamig",
+    modeCloudSubNorm: "Naka-pause ang UV • Nagpapalamig",
     modeAerationEyebrow: "Huling Yugto",
     modeAerationTitle: "Aeration",
-    modeAerationSub: "Banayad na hangin mula sa fan para pantay ang moisture.",
     modeCompleteEyebrow: "Tapos Na",
     modeCompleteTitle: "Tapos nang Patuyuin",
-    modeCompleteSub: "Naabot na ang target na moisture. Puwede nang hanguin ang beans.",
     modeFaultEyebrow: "Safety Lock",
     modeFaultTitle: "May Babala sa Sensor",
-    modeFaultSub: "Naka-lock ang heater at UV hanggang pumasa ulit ang check.",
     modeCooldownEyebrow: "Manual Stop",
     modeCooldownTitle: "Nagpapalamig",
-    modeCooldownSub: "Umaandar ang fan para ligtas na lumamig ang tray pagkatapos i-stop.",
     modeRecoveryEyebrow: "Bumalik ang Kuryente",
     modeRecoveryTitle: "Blackout Recovery",
-    modeRecoverySub: "Bumalik ang kuryente habang may batch. Pumili kung itutuloy o ii-reset.",
+    aerationTimerEyebrow: "NAGPAPALAMIG • HUWAG BUKSAN",
+    cooldownTimerEyebrow: "HININTO NANG MAAGA • NAGPAPALAMIG",
 
     // Metrics
     metricMoisture: "Moisture",
@@ -391,7 +358,6 @@ export const STRINGS = {
     thermalStripView: "Tingnan",
     preflightProgress: (done: number) =>
       `${done} sa 5 na-check  •  00:0${done} / 00:05`,
-    preflightNote: "Awtomatikong magsisimula kapag pumasa lahat ng check.",
     preflightCancel: "KANSELAHIN",
     preflightChecking: "SINESURI...",
     preflightWaiting: "NAGHIHINTAY",
@@ -419,40 +385,31 @@ export const STRINGS = {
 
     // Buttons & Hold-to-Stop
     startBtn: "SIMULAN ANG DRYING",
-    startBtnSub: "May 5-segundong safety check",
     viewHistoryBtn: "TINGNAN ANG HISTORY",
     openThermalBtn: "BUKSAN ANG THERMAL MAP",
-    holdStopBtn: "DIINAN 3s PARA I-STOP",
-    holdStopSub: "Walang PIN — bitawan para ikansela",
+    holdStopBtn: "DIINAN PARA I-STOP",
+    holdStopCoolingBtn: "DIINAN PARA I-STOP",
     holdingCount: (sec: number) => `NAKA-HOLD... ${sec}s`,
     holdingStopping: "PINAPAHINTO...",
-    holdPromptSub: "Ituloy ang pagdiin hanggang mapuno",
-    doneBtn: "TAPOS — BALIK SA READY",
-    doneBtnSub: "Inihahanda para sa susunod na batch",
-    retryCheckBtn: "ULITIN ANG SAFETY CHECK",
-    retryCheckSub: "Susuriin ulit lahat ng sensor",
+    doneBtn: "TAPOS",
+    backHomeBtn: "BALIK SA HOME",
+    retryCheckBtn: "ULITIN ANG 5s CHECK",
     resumeBtn: "ITULOY ANG DRYING",
-    resumeBtnSub: "Ipagpatuloy ang dating batch",
     discardBtn: "I-RESET ANG BATCH",
-    discardBtnSub: "Burahin ang naka-pause na batch",
     commandQueued: "Naipadala na sa dryer — naghihintay ng kumpirmasyon.",
 
     // Stop Confirm Modal (M12 — NO PIN!)
-    stopModalTitle: "Ihinto na ang batch na ito?",
-    stopModalBody:
-      "Agad na papatayin ang heater at UV lamp. Magpapatuloy ang fan para ligtas na lumamig ang tray.",
+    stopModalTitle: "IHINTO ANG BATCH NA ITO?",
+    stopModalBody: (batchLabel: string, days: number, moisturePct: number) =>
+      `${batchLabel} • Day ${days} • ${moisturePct.toFixed(1)}% Moisture`,
     stopModalCancel: "KANSELAHIN",
-    stopModalCancelSub: "Ituloy ang Drying",
     stopModalConfirm: "OO, I-STOP",
-    stopModalConfirmSub: "Palamigin nang Ligtas",
 
     // Offline / Dryer Is Off (M09b)
     offlineTitle: "Offline ang Dryer — Naka-lock ang Controls",
     offlineBody: (sec: number) =>
       `Huling update ${sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m`} ang nakalipas. Tuloy pa rin ang pagtuyo sa dryer kung may kuryente.`,
     offlineHmiTitle: "Nakapatay ang Dryer",
-    offlineHmiSub:
-      "Nakapatay o nakabunot ang Arawmatic #01 sa ngayon. I-check ang switch o Wi-Fi. Kusa itong kokonekta kapag binuksan muli.",
     offlineNoHeartbeat: (ago: string) => `Walang signal • ${ago}`,
     offlineLastKnown: (ago: string) => `HULING READING (${ago})`,
     offlineConnLabel: "Status ng Dryer",
@@ -467,8 +424,8 @@ export const STRINGS = {
 
     // Thermal Screen (M06)
     thermalTitle: "Thermal Map",
-    thermalSub: "Live 32×24 init ng tray (i-tap kahit saan para tingnan).",
-    thermalStandbySub: "Naka-standby ang camera — magsisimula kapag nag-drying.",
+    thermalSub: "Live 32×24 • I-tap para tingnan",
+    thermalStandbySub: "Standby",
     thermalStandbyTitle: "Standby",
     thermalStandbyHint: "Magsisimula kapag nag-drying",
     thermalMeterLabel: "Pinakamainit sa Tray",
@@ -505,7 +462,7 @@ export const STRINGS = {
     // Settings Screen (M08)
     settingsTitle: "Settings",
     settingsPushTitle: "Push Alerts",
-    settingsPushSub: "Mabilisang alert para sa hotspot, sira, at tapos na batch.",
+    settingsPushSub: "Lock Screen para sa hotspot, fault at tapos",
     settingsPushTest: "MAGPADALA NG TEST ALERT",
     settingsPushEnableThisPhone: "I-ON SA PHONE NA ITO",
     settingsPushEnabledMsg: "Naka-on na ang push alerts sa phone na ito.",
@@ -524,7 +481,6 @@ export const STRINGS = {
     settingsPushIosHint:
       "Tip: Sa iPhone, ilagay muna sa Home Screen ang Arawmatic para gumana ang Web Push.",
     settingsLangTitle: "Wika / Language",
-    settingsLangSub: "Pinapalitan ang wika sa app at sa bagong alerts.",
     settingsLangEn: "ENGLISH",
     settingsLangTl: "TAGALOG-ENGLISH",
     settingsUnitTitle: "Nakakonektang Dryer",
@@ -535,7 +491,7 @@ export const STRINGS = {
 
     // Service / Defense Demo Mode
     demoCardTitle: "Service / Defense Demo Mode",
-    demoCardSubLocked: "May PIN — subukan lahat ng screen state nang hindi naghihintay.",
+    demoCardSubLocked: "I-test ang hotspot at fault • May PIN",
     demoCardSubActive: "Aktibo — naka-sync sa 7\" HMI, database at alerts.",
     demoExplainItems: [
       "Pinapabilis ang oras (1s = 30m) at kusang nagpapakita ng Cloud Rest.",

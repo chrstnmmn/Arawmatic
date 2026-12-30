@@ -104,7 +104,7 @@ export function LiveScreen({
           icon: <SunIcon size={28} className="icon-breathe icon-breathe--amber" />,
           eyebrow: `${s.modePreflightEyebrow} • ${batchLabel}`,
           title: s.modePreflightTitle,
-          sub: s.modePreflightSub,
+          sub: "",
         };
       case DryerMode.SUN_BAKING:
         return {
@@ -134,35 +134,35 @@ export function LiveScreen({
           icon: <WindIcon size={28} className="icon-breathe icon-breathe--cool" />,
           eyebrow: `${s.modeAerationEyebrow} • ${batchLabel}`,
           title: s.modeAerationTitle,
-          sub: s.modeAerationSub,
+          sub: "",
         };
       case DryerMode.COMPLETE:
         return {
           icon: <CheckIcon size={28} className="icon-breathe icon-breathe--ok" />,
           eyebrow: `${s.modeCompleteEyebrow} • ${batchLabel}`,
           title: s.modeCompleteTitle,
-          sub: s.modeCompleteSub,
+          sub: "",
         };
       case DryerMode.FAULT:
         return {
           icon: <AlertIcon size={28} className="icon-breathe icon-breathe--danger" />,
           eyebrow: `${s.modeFaultEyebrow} • ${batchLabel}`,
           title: s.modeFaultTitle,
-          sub: s.modeFaultSub,
+          sub: "",
         };
       case DryerMode.MANUAL_COOLDOWN:
         return {
           icon: <WindIcon size={28} className="icon-breathe icon-breathe--cool" />,
           eyebrow: `${s.modeCooldownEyebrow} • ${batchLabel}`,
           title: s.modeCooldownTitle,
-          sub: s.modeCooldownSub,
+          sub: "",
         };
       case DryerMode.RECOVERY:
         return {
           icon: <PowerIcon size={28} className="icon-breathe icon-breathe--amber" />,
           eyebrow: `${s.modeRecoveryEyebrow} • ${batchLabel}`,
           title: s.modeRecoveryTitle,
-          sub: s.modeRecoverySub,
+          sub: "",
         };
       case DryerMode.IDLE:
       default:
@@ -170,7 +170,7 @@ export function LiveScreen({
           icon: <StandbyDotIcon size={28} className="icon-breathe icon-breathe--idle" />,
           eyebrow: `${s.modeIdleEyebrow} • ${batchLabel}`,
           title: s.modeIdleTitle,
-          sub: s.modeIdleSub,
+          sub: "",
         };
     }
   };
@@ -262,8 +262,6 @@ export function LiveScreen({
                 </div>
                 <PowerIcon size={22} className="icon-breathe icon-breathe--danger" />
               </div>
-
-              <p className="phase-sub">{s.offlineHmiSub}</p>
 
               <div className="card" style={{ gap: 10 }}>
                 <span className="label-caps">
@@ -361,7 +359,7 @@ export function LiveScreen({
             <div className="phase-header-text">
               <span className="phase-eyebrow">{hdr.eyebrow}</span>
               <h1 className="phase-title">{hdr.title}</h1>
-              <p className="phase-sub">{hdr.sub}</p>
+              {hdr.sub && <p className="phase-sub">{hdr.sub}</p>}
             </div>
             {hdr.icon}
           </div>
@@ -451,10 +449,6 @@ export function LiveScreen({
                   );
                 })}
               </div>
-
-              <p className="small-dim" style={{ textAlign: "center" }}>
-                {s.preflightNote}
-              </p>
             </div>
           )}
 
@@ -506,6 +500,7 @@ export function LiveScreen({
           {isAeration && (
             <>
               <div className="cooldown-hero">
+                <span className="cooldown-eyebrow">{s.aerationTimerEyebrow}</span>
                 <span className="cooldown-timer">{formatMmSs(aerationRemSec)}</span>
                 <span className="label-caps">{s.metricCoolingSub}</span>
               </div>
@@ -584,6 +579,7 @@ export function LiveScreen({
           {state.mode === DryerMode.MANUAL_COOLDOWN && (
             <>
               <div className="cooldown-hero">
+                <span className="cooldown-eyebrow">{s.cooldownTimerEyebrow}</span>
                 <span className="cooldown-timer">{formatMmSs(cooldownRemSec)}</span>
                 <span className="label-caps">{s.metricCooldownSub}</span>
               </div>
@@ -740,7 +736,6 @@ export function LiveScreen({
             <ActionButton
               variant="amber"
               title={s.startBtn}
-              subtitle={s.startBtnSub}
               disabled={controlsLocked}
               onClick={() => execCommand(CommandType.START_BATCH)}
             />
@@ -755,11 +750,9 @@ export function LiveScreen({
 
         {isActiveCycle && (
           <HoldToStopButton
-            idleTitle={s.holdStopBtn}
-            idleSubtitle={s.holdStopSub}
+            idleTitle={isAeration ? s.holdStopCoolingBtn : s.holdStopBtn}
             holdingLabel={s.holdingCount}
             stoppingLabel={s.holdingStopping}
-            holdingSubtitle={s.holdPromptSub}
             disabled={controlsLocked}
             onComplete={() => setStopModalOpen(true)}
           />
@@ -770,7 +763,6 @@ export function LiveScreen({
             <ActionButton
               variant="success"
               title={s.doneBtn}
-              subtitle={s.doneBtnSub}
               disabled={controlsLocked}
               onClick={() => execCommand(CommandType.DISCARD_BATCH)}
             />
@@ -788,14 +780,13 @@ export function LiveScreen({
             <ActionButton
               variant="amber"
               title={s.retryCheckBtn}
-              subtitle={s.retryCheckSub}
               disabled={controlsLocked}
               onClick={() => execCommand(CommandType.RETRY_CHECK)}
             />
             <ActionButton
               variant="secondary"
               compact
-              title={s.doneBtn}
+              title={s.backHomeBtn}
               disabled={controlsLocked}
               onClick={() => execCommand(CommandType.DISCARD_BATCH)}
             />
@@ -807,7 +798,6 @@ export function LiveScreen({
             <ActionButton
               variant="amber"
               title={s.resumeBtn}
-              subtitle={s.resumeBtnSub}
               disabled={controlsLocked}
               onClick={() => execCommand(CommandType.RESUME_BATCH)}
             />
@@ -815,7 +805,6 @@ export function LiveScreen({
               variant="secondary"
               compact
               title={s.discardBtn}
-              subtitle={s.discardBtnSub}
               disabled={controlsLocked}
               onClick={() => execCommand(CommandType.DISCARD_BATCH)}
             />
@@ -826,7 +815,7 @@ export function LiveScreen({
           <>
             <ActionButton
               variant="amber"
-              title={s.doneBtn}
+              title={s.backHomeBtn}
               disabled={controlsLocked}
               onClick={() => execCommand(CommandType.DISCARD_BATCH)}
             />
@@ -844,11 +833,13 @@ export function LiveScreen({
       <StopConfirmModal
         open={stopModalOpen}
         title={s.stopModalTitle}
-        body={s.stopModalBody}
+        body={s.stopModalBody(
+          batchLabel,
+          Math.floor(state.elapsedSec / 86400),
+          state.moisturePct
+        )}
         cancelLabel={s.stopModalCancel}
-        cancelSub={s.stopModalCancelSub}
         confirmLabel={s.stopModalConfirm}
-        confirmSub={s.stopModalConfirmSub}
         busy={busy}
         onCancel={() => setStopModalOpen(false)}
         onConfirm={async () => {
