@@ -20,7 +20,8 @@ static const char *TAG = "bsp_lcd_7b";
 #define BSP_I2C_PORT          I2C_NUM_0
 #define BSP_I2C_SDA_GPIO      GPIO_NUM_8
 #define BSP_I2C_SCL_GPIO      GPIO_NUM_9
-#define BSP_I2C_FREQ_HZ       (400 * 1000)
+#define BSP_I2C_EXP_FREQ_HZ   (100 * 1000)
+#define BSP_I2C_TOUCH_FREQ_HZ (400 * 1000)
 
 /* CH32V003 IO expander registers (2-byte writes: {reg, value}) */
 #define EXP_REG_MODE          0x02
@@ -76,7 +77,19 @@ static esp_err_t exp_write_reg(uint8_t reg, uint8_t val)
         return ESP_ERR_INVALID_STATE;
     }
     uint8_t buf[2] = { reg, val };
-    return i2c_master_transmit(s_exp_dev, buf, sizeof(buf), 100);
+    esp_err_t err = ESP_FAIL;
+    for (int attempt = 1; attempt <= 3; attempt++) {
+        err = i2c_master_transmit(s_exp_dev, buf, sizeof(buf), 100);
+        if (err == ESP_OK) {
+            return ESP_OK;
+        }
+        ESP_LOGW(TAG, "CH32V003 write reg=0x%02X val=0x%02X failed (attempt %d/3): %s",
+                 (unsigned)reg, (unsigned)val, attempt, esp_err_to_name(err));
+        if (attempt < 3) {
+            vTaskDelay(pdMS_TO_TICKS(5));
+        }
+    }
+    return err;
 }
 
 static esp_err_t exp_set_pin(uint8_t bit, uint8_t level)
@@ -115,7 +128,7 @@ static esp_err_t init_i2c_and_expander(void)
     i2c_device_config_t dev_cfg = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
         .device_address = BSP_LCD_7B_EXP_ADDR,
-        .scl_speed_hz = BSP_I2C_FREQ_HZ,
+        .scl_speed_hz = BSP_I2C_EXP_FREQ_HZ,
     };
     ESP_RETURN_ON_ERROR(i2c_master_bus_add_device(s_i2c_bus, &dev_cfg, &s_exp_dev), TAG,
                         "add expander 0x24 failed");
@@ -146,7 +159,7 @@ static esp_err_t try_init_gt911_addr(uint32_t dev_addr)
     esp_lcd_panel_io_handle_t tp_io = NULL;
     esp_lcd_panel_io_i2c_config_t tp_io_cfg = ESP_LCD_TOUCH_IO_I2C_GT911_CONFIG();
     tp_io_cfg.dev_addr = dev_addr;
-    tp_io_cfg.scl_speed_hz = BSP_I2C_FREQ_HZ; /* Override default 100 kHz */
+    tp_io_cfg.scl_speed_hz = BSP_I2C_TOUCH_FREQ_HZ; /* Override default 100 kHz */
 
     esp_err_t err = esp_lcd_new_panel_io_i2c(s_i2c_bus, &tp_io_cfg, &tp_io);
     if (err != ESP_OK) {
@@ -328,7 +341,7 @@ esp_err_t bsp_lcd_7b_set_backlight(uint8_t percent)
 
     esp_err_t err = ESP_OK;
     xSemaphoreTake(s_exp_mutex, portMAX_DELAY);
-    if (percent == s_last_bl_pct) {
+    if (percent == __atomic_load_n(&s_last_bl_pct, __ATOMIC_ACQUIRE)) {
         xSemaphoreGive(s_exp_mutex);
         return ESP_OK;
     }
@@ -339,9 +352,11 @@ esp_err_t bsp_lcd_7b_set_backlight(uint8_t percent)
             err = exp_write_reg(EXP_REG_OUT, s_exp_out);
             if (err == ESP_OK) {
                 s_bl_on = false;
-                s_last_bl_pct = 0U;
+                __atomic_store_n(&s_last_bl_pct, 0U, __ATOMIC_RELEASE);
+                ESP_LOGI(TAG, "Backlight OFF (IO2=0)");
+            } else {
+                ESP_LOGE(TAG, "Backlight OFF failed: %s", esp_err_to_name(err));
             }
-            ESP_LOGI(TAG, "Backlight OFF (IO2=0)");
         }
     } else {
         /* Only touch EXP_REG_OUT when toggling OFF -> ON to avoid CH32V003 latch glitches */
@@ -353,18 +368,31 @@ esp_err_t bsp_lcd_7b_set_backlight(uint8_t percent)
             }
         }
         if (err == ESP_OK) {
-            /* Active-low inverted PWM: 100% -> 0x00 steady DC; 30% floor -> inv 70 */
+            /* Active-low inverted PWM clamped to [1, 247] to avoid CH32V003 0x00 ignore/glitch */
             uint8_t inv = (uint8_t)(100U - percent);
             uint8_t reg_val = (uint8_t)(((uint32_t)inv * 255U) / 100U);
+            if (reg_val < 1U) {
+                reg_val = 1U;
+            } else if (reg_val > 247U) {
+                reg_val = 247U;
+            }
             err = exp_write_reg(EXP_REG_PWM, reg_val);
             if (err == ESP_OK) {
-                s_last_bl_pct = percent;
+                __atomic_store_n(&s_last_bl_pct, percent, __ATOMIC_RELEASE);
+                ESP_LOGI(TAG, "Backlight set %u%% (PWM reg=0x%02X)", (unsigned)percent, (unsigned)reg_val);
+            } else {
+                ESP_LOGE(TAG, "Backlight set %u%% failed (PWM reg=0x%02X): %s",
+                         (unsigned)percent, (unsigned)reg_val, esp_err_to_name(err));
             }
-            ESP_LOGI(TAG, "Backlight set %u%% (PWM reg=0x%02X)", (unsigned)percent, (unsigned)reg_val);
         }
     }
     xSemaphoreGive(s_exp_mutex);
     return err;
+}
+
+uint8_t bsp_lcd_7b_get_backlight(void)
+{
+    return __atomic_load_n(&s_last_bl_pct, __ATOMIC_ACQUIRE);
 }
 
 bool bsp_lcd_7b_lock(uint32_t timeout_ms)

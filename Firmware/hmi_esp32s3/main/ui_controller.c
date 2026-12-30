@@ -232,9 +232,9 @@ static void format_mm_ss(uint32_t sec, char *out, size_t out_len)
 static void set_toggle_btn_pair(lv_obj_t *on_btn, lv_obj_t *off_btn, bool first_active)
 {
     if (on_btn != NULL) {
-        lv_obj_set_style_bg_color(on_btn, lv_color_hex(first_active ? 0xECEFF4 : 0x2E3642),
+        lv_obj_set_style_bg_color(on_btn, lv_color_hex(first_active ? 0xECEFF4 : 0x303842),
                                   LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_bg_color(on_btn, lv_color_hex(first_active ? 0xCFD6E0 : 0x3E4857),
+        lv_obj_set_style_bg_color(on_btn, lv_color_hex(first_active ? 0xCFD6E0 : 0x404856),
                                   LV_PART_MAIN | LV_STATE_PRESSED);
         lv_obj_t *lbl = find_first_label(on_btn);
         if (lbl) {
@@ -243,9 +243,9 @@ static void set_toggle_btn_pair(lv_obj_t *on_btn, lv_obj_t *off_btn, bool first_
         }
     }
     if (off_btn != NULL) {
-        lv_obj_set_style_bg_color(off_btn, lv_color_hex(first_active ? 0x2E3642 : 0xECEFF4),
+        lv_obj_set_style_bg_color(off_btn, lv_color_hex(first_active ? 0x303842 : 0xECEFF4),
                                   LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_bg_color(off_btn, lv_color_hex(first_active ? 0x3E4857 : 0xCFD6E0),
+        lv_obj_set_style_bg_color(off_btn, lv_color_hex(first_active ? 0x404856 : 0xCFD6E0),
                                   LV_PART_MAIN | LV_STATE_PRESSED);
         lv_obj_t *lbl = find_first_label(off_btn);
         if (lbl) {
@@ -269,7 +269,6 @@ static void apply_brightness(uint8_t pct, bool update_slider)
     if (s_dim_wake_overlay != NULL) {
         lv_obj_add_flag(s_dim_wake_overlay, LV_OBJ_FLAG_HIDDEN);
     }
-    (void)bsp_lcd_7b_set_backlight(pct);
 
     if (update_slider && objects.slider_11_brightness != NULL) {
         lv_slider_set_value(objects.slider_11_brightness, pct, LV_ANIM_OFF);
@@ -326,10 +325,10 @@ static void update_demo_button_visual(bool enabled)
         return;
     }
     lv_obj_set_style_bg_color(objects.btn_11_demo,
-                              lv_color_hex(enabled ? 0xD4842A : 0x2E3642),
+                              lv_color_hex(enabled ? 0xD4842A : 0x303842),
                               LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(objects.btn_11_demo,
-                              lv_color_hex(enabled ? 0xA8651C : 0x3E4857),
+                              lv_color_hex(enabled ? 0xA8651C : 0x404856),
                               LV_PART_MAIN | LV_STATE_PRESSED);
 
     if (objects.lbl_11_demo_title != NULL) {
@@ -1004,9 +1003,6 @@ static void on_dim_wake(lv_event_t *e)
         lv_obj_add_flag(s_dim_wake_overlay, LV_OBJ_FLAG_HIDDEN);
     }
     s_is_dimmed = false;
-    app_state_t st;
-    app_state_get(&st);
-    (void)bsp_lcd_7b_set_backlight(st.settings.brightness_pct);
     lv_disp_trig_activity(NULL);
 }
 
@@ -2099,23 +2095,24 @@ void ui_controller_tick(void)
             if (s_dim_wake_overlay != NULL) {
                 lv_obj_clear_flag(s_dim_wake_overlay, LV_OBJ_FLAG_HIDDEN);
             }
-            uint8_t dim_pct = (st.settings.brightness_pct > AUTO_DIM_PCT)
-                                  ? AUTO_DIM_PCT
-                                  : st.settings.brightness_pct;
-            (void)bsp_lcd_7b_set_backlight(dim_pct);
         } else if (s_is_dimmed && idle_ms < AUTO_DIM_TIMEOUT_MS) {
             s_is_dimmed = false;
             if (s_dim_wake_overlay != NULL) {
                 lv_obj_add_flag(s_dim_wake_overlay, LV_OBJ_FLAG_HIDDEN);
             }
-            (void)bsp_lcd_7b_set_backlight(st.settings.brightness_pct);
         }
     } else if (s_is_dimmed) {
         s_is_dimmed = false;
         if (s_dim_wake_overlay != NULL) {
             lv_obj_add_flag(s_dim_wake_overlay, LV_OBJ_FLAG_HIDDEN);
         }
-        (void)bsp_lcd_7b_set_backlight(st.settings.brightness_pct);
+    }
+
+    uint8_t target_bl = st.settings.brightness_pct;
+    if (target_bl < 30U) target_bl = 30U;
+    if (target_bl > 100U) target_bl = 100U;
+    if (s_is_dimmed && target_bl > AUTO_DIM_PCT) {
+        target_bl = AUTO_DIM_PCT;
     }
 
     /* 2 Hz live telemetry & thermal canvas update */
@@ -2132,4 +2129,9 @@ void ui_controller_tick(void)
     }
 
     bsp_lcd_7b_unlock();
+
+    /* Sync hardware backlight outside LVGL lock so I2C never stalls touch/UI callbacks */
+    if (target_bl != bsp_lcd_7b_get_backlight()) {
+        (void)bsp_lcd_7b_set_backlight(target_bl);
+    }
 }

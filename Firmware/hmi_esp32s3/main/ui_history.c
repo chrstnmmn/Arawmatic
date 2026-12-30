@@ -125,9 +125,9 @@ static void update_highlights(void)
             continue;
         }
         bool sel = (i == (int)s_selected_tab);
-        lv_obj_set_style_bg_color(tabs[i], lv_color_hex(sel ? 0xECEFF4 : 0x2E3642),
+        lv_obj_set_style_bg_color(tabs[i], lv_color_hex(sel ? 0xECEFF4 : 0x303842),
                                   LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_bg_color(tabs[i], lv_color_hex(sel ? 0xCFD6E0 : 0x3E4857),
+        lv_obj_set_style_bg_color(tabs[i], lv_color_hex(sel ? 0xCFD6E0 : 0x404856),
                                   LV_PART_MAIN | LV_STATE_PRESSED);
         set_obj_text_color_children(tabs[i], lv_color_hex(sel ? 0x0B0D10 : 0xB8C0CA));
     }

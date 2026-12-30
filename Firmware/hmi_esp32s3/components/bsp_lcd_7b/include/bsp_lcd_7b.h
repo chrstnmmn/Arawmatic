@@ -16,6 +16,7 @@ extern "C" {
 
 esp_err_t bsp_lcd_7b_init(void);
 esp_err_t bsp_lcd_7b_set_backlight(uint8_t percent);
+uint8_t   bsp_lcd_7b_get_backlight(void);
 bool      bsp_lcd_7b_lock(uint32_t timeout_ms);
 void      bsp_lcd_7b_unlock(void);
 bool      bsp_lcd_7b_is_expander_ok(void);

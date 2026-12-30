@@ -11,7 +11,7 @@
 #include "storage_spiffs.h"
 #include "uart_master.h"
 #include "ui_controller.h"
-#include "ui_history.h" F
+#include "ui_history.h"
 #include "ui_thermal.h"
 #include "wifi_manager.h"
 
